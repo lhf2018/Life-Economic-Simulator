@@ -1,0 +1,1186 @@
+<!-- templates/index.html - 完整版，无需修改 -->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>个人经济模拟器 - 人生决策沙盘 | 含失业风险 & 黑天鹅事件</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.7.14/dist/vue.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        .app-container {
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .sidebar {
+            width: 340px;
+            background: white;
+            box-shadow: 2px 0 12px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            flex-shrink: 0;
+        }
+
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            min-width: 0;
+        }
+
+        .chat-area {
+            width: 380px;
+            background: #f8f9fa;
+            border-left: 1px solid #e0e0e0;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            flex-shrink: 0;
+        }
+
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 16px;
+            margin: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+
+        .card-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            color: #333;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            border-left: 3px solid #667eea;
+            padding-left: 10px;
+        }
+
+        .factor-tree {
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .factor-category {
+            margin-bottom: 16px;
+        }
+
+        .category-header {
+            background: #f5f5f5;
+            padding: 10px 12px;
+            font-weight: 600;
+            cursor: pointer;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            transition: background 0.2s;
+        }
+
+        .category-header:hover {
+            background: #e8e8e8;
+        }
+
+        .factor-item {
+            padding: 10px 12px;
+            margin: 4px 0 4px 20px;
+            background: #fafafa;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .factor-item:hover {
+            background: #e3f2fd;
+            transform: translateX(4px);
+        }
+
+        .factor-item.enabled {
+            background: #e8f5e9;
+            border-left: 3px solid #4caf50;
+        }
+
+        .factor-switch {
+            margin-left: auto;
+            cursor: pointer;
+            width: 40px;
+            height: 20px;
+            background: #ccc;
+            border-radius: 10px;
+            position: relative;
+            transition: 0.2s;
+        }
+
+        .factor-switch.active {
+            background: #4caf50;
+        }
+
+        .factor-switch:after {
+            content: '';
+            width: 16px;
+            height: 16px;
+            background: white;
+            border-radius: 50%;
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            transition: 0.2s;
+        }
+
+        .factor-switch.active:after {
+            left: 22px;
+        }
+
+        .chart-container {
+            height: 380px;
+            margin: 16px;
+            background: white;
+            border-radius: 12px;
+            padding: 12px;
+        }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            margin: 16px;
+        }
+
+        .metric-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 14px;
+            border-radius: 12px;
+            text-align: center;
+            transition: transform 0.2s;
+        }
+
+        .metric-card:hover {
+            transform: translateY(-2px);
+        }
+
+        .metric-value {
+            font-size: 22px;
+            font-weight: bold;
+            margin: 6px 0;
+        }
+
+        .metric-label {
+            font-size: 11px;
+            opacity: 0.9;
+        }
+
+        .metric-sub {
+            font-size: 10px;
+            opacity: 0.7;
+            margin-top: 4px;
+        }
+
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+        }
+
+        .message {
+            margin-bottom: 16px;
+            display: flex;
+            gap: 10px;
+        }
+
+        .message.user {
+            flex-direction: row-reverse;
+        }
+
+        .message-content {
+            max-width: 85%;
+            padding: 10px 14px;
+            border-radius: 18px;
+            font-size: 13px;
+            line-height: 1.5;
+            word-wrap: break-word;
+        }
+
+        .message.user .message-content {
+            background: #667eea;
+            color: white;
+        }
+
+        .message.assistant .message-content {
+            background: white;
+            color: #333;
+            border: 1px solid #e0e0e0;
+        }
+
+        .chat-input {
+            padding: 16px;
+            background: white;
+            border-top: 1px solid #e0e0e0;
+            display: flex;
+            gap: 8px;
+        }
+
+        .chat-input input {
+            flex: 1;
+            padding: 10px 14px;
+            border: 1px solid #ddd;
+            border-radius: 24px;
+            outline: none;
+            font-size: 14px;
+        }
+
+        .chat-input input:focus {
+            border-color: #667eea;
+        }
+
+        .chat-input button {
+            padding: 10px 20px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 24px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: background 0.2s;
+        }
+
+        .chat-input button:hover {
+            background: #5a67d8;
+        }
+
+        .toolbar {
+            background: white;
+            padding: 10px 16px;
+            display: flex;
+            gap: 10px;
+            border-bottom: 1px solid #e0e0e0;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 6px 14px;
+            border-radius: 8px;
+            border: 1px solid #ddd;
+            background: white;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 13px;
+        }
+
+        .btn:hover {
+            background: #f5f5f5;
+            border-color: #667eea;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            border-color: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #5a67d8;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 2px solid #f3f3f3;
+            border-top: 2px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 3px;
+        }
+
+        .risk-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 500;
+            margin-left: 8px;
+        }
+
+        .risk-high {
+            background: #ffebee;
+            color: #c62828;
+        }
+
+        .risk-medium {
+            background: #fff3e0;
+            color: #ef6c00;
+        }
+
+        .risk-low {
+            background: #e8f5e9;
+            color: #2e7d32;
+        }
+
+        .slider-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 4px;
+            font-size: 12px;
+            color: #666;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            margin: 8px 0;
+        }
+
+        select {
+            width: 100%;
+            padding: 8px;
+            border-radius: 8px;
+            border: 1px solid #ddd;
+            margin-top: 4px;
+        }
+
+        .decision-list {
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .decision-tag {
+            background: #f0f0f0;
+            padding: 4px 8px;
+            border-radius: 16px;
+            font-size: 11px;
+            margin: 4px;
+            display: inline-block;
+        }
+
+        .decision-tag .remove {
+            cursor: pointer;
+            margin-left: 6px;
+            color: #999;
+        }
+    </style>
+</head>
+<body>
+<div id="app">
+    <div class="app-container">
+        <!-- 左侧面板 -->
+        <div class="sidebar">
+            <!-- 用户画像 -->
+            <div class="card">
+                <div class="card-title">
+                    👤 用户画像
+                    <button class="btn" style="margin-left: auto; padding: 4px 10px;" @click="editUserProfile">编辑
+                    </button>
+                </div>
+                <div style="font-size: 13px;">
+                    <div><strong>年龄:</strong> [[ userProfile.current_age ]]岁</div>
+                    <div><strong>年收入:</strong> [[ userProfile.annual_income ]]万</div>
+                    <div><strong>年支出:</strong> [[ userProfile.annual_expense ]]万</div>
+                    <div><strong>净资产:</strong> [[ userProfile.net_worth ]]万</div>
+                    <div><strong>行业:</strong> [[ getIndustryName(userProfile.industry) ]]</div>
+                </div>
+            </div>
+
+            <!-- 风险参数 -->
+            <div class="card">
+                <div class="card-title">⚠️ 风险参数（现实因素）</div>
+                <div style="font-size: 13px;">
+                    <div style="margin-bottom: 12px;">
+                        <div class="slider-label">
+                            <span>📉 基础失业率</span>
+                            <span>[[ (riskParams.base_unemployment_rate * 100).toFixed(1) ]]%</span>
+                        </div>
+                        <input type="range" v-model.number="riskParams.base_unemployment_rate" min="0.01" max="0.1"
+                               step="0.005">
+                    </div>
+                    <div style="margin-bottom: 12px;">
+                        <div class="slider-label">
+                            <span>📊 降薪概率</span>
+                            <span>[[ (riskParams.income_decline_probability * 100).toFixed(1) ]]%</span>
+                        </div>
+                        <input type="range" v-model.number="riskParams.income_decline_probability" min="0" max="0.15"
+                               step="0.005">
+                    </div>
+                    <div style="margin-bottom: 12px;">
+                        <div class="slider-label">
+                            <span>🌊 黑天鹅概率</span>
+                            <span>[[ (riskParams.black_swan_probability * 100).toFixed(1) ]]%/年</span>
+                        </div>
+                        <input type="range" v-model.number="riskParams.black_swan_probability" min="0" max="0.02"
+                               step="0.001">
+                    </div>
+                    <div>
+                        <div class="slider-label">🏭 行业选择</div>
+                        <select v-model="userProfile.industry">
+                            <option value="technology">互联网/科技 (高风险高回报)</option>
+                            <option value="finance">金融 (中风险)</option>
+                            <option value="manufacturing">制造业 (中风险)</option>
+                            <option value="education">教育 (较低风险)</option>
+                            <option value="healthcare">医疗健康 (低风险)</option>
+                            <option value="real_estate">房地产 (高风险)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 已添加的决策 -->
+            <div class="card">
+                <div class="card-title">📋 已添加决策 [[ decisions.length ]]个</div>
+                <div class="decision-list">
+                    <div v-for="(dec, idx) in decisions" :key="dec.id" class="decision-tag">
+                        [[ dec.name ]] @ [[ dec.age ]]岁
+                        <span class="remove" @click="removeDecision(idx)">✕</span>
+                    </div>
+                    <div v-if="decisions.length === 0" style="color: #999; font-size: 12px; text-align: center;">
+                        点击左侧决策因素添加
+                    </div>
+                </div>
+            </div>
+
+            <!-- 决策因素树 -->
+            <div class="factor-tree">
+                <div class="card">
+                    <div class="card-title">🧩 决策因素库</div>
+                    <div v-for="(category, catKey) in categories" :key="catKey" class="factor-category">
+                        <div class="category-header" @click="toggleCategory(catKey)">
+                            <span>[[ category.name ]]</span>
+                            <span>[[ expandedCategories[catKey] ? '▼' : '▶' ]]</span>
+                        </div>
+                        <div v-show="expandedCategories[catKey]">
+                            <div v-for="factor in category.factors" :key="factor.id"
+                                 :class="['factor-item', { enabled: isFactorAdded(factor.id) }]"
+                                 @click="addDecision(factor)">
+                                <span>[[ factor.icon ]]</span>
+                                <span>[[ factor.name ]]</span>
+                                <div :class="['factor-switch', { active: isFactorAdded(factor.id) }]" @click.stop></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 主内容区 -->
+        <div class="main-content">
+            <div class="toolbar">
+                <button class="btn" @click="loadTemplate('graduate_school')">🎓 读研深造</button>
+                <button class="btn" @click="loadTemplate('buy_house')">🏠 买房一族</button>
+                <button class="btn" @click="loadTemplate('fire_movement')">🔥 FIRE运动</button>
+                <button class="btn" @click="exportConfig">📤 导出配置</button>
+                <button class="btn" @click="importConfig">📥 导入配置</button>
+                <button class="btn" @click="clearAll">🗑️ 清空</button>
+                <button class="btn btn-primary" @click="runSimulation">🚀 运行模拟</button>
+                <span v-if="simulating" class="loading" style="margin-left: auto;"></span>
+            </div>
+
+            <!-- 指标卡片 -->
+            <div class="metrics-grid">
+                <div class="metric-card">
+                    <div class="metric-label">60岁净资产</div>
+                    <div class="metric-value">[[ formatMoney(simulationResults.final_net_worth || 0) ]]</div>
+                    <div class="metric-sub">中位数预测</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">财务自由年龄</div>
+                    <div class="metric-value">[[ simulationResults.fi_age || '--' ]]岁</div>
+                    <div class="metric-sub">保守: [[ simulationResults.fi_age_p10 || '--' ]]岁</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">失业风险</div>
+                    <div class="metric-value">[[ (simulationResults.unemployment_probability || 0) * 100 ]]%</div>
+                    <div class="metric-sub">平均失业 [[ simulationResults.avg_unemployment_months || 0 ]]月</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">黑天鹅概率</div>
+                    <div class="metric-value">[[ (simulationResults.black_swan_probability || 0) * 100 ]]%</div>
+                    <div class="metric-sub">一生中至少经历一次</div>
+                </div>
+            </div>
+
+            <!-- 图表 -->
+            <div id="chart" class="chart-container"></div>
+
+            <!-- AI洞察 -->
+            <div class="card" style="margin: 0 16px 16px 16px;">
+                <div class="card-title">💡 AI财务洞察</div>
+                <div style="font-size: 13px; line-height: 1.6; white-space: pre-wrap; max-height: 180px; overflow-y: auto;">
+                    [[ aiInsights || '点击"运行模拟"，AI将为你分析失业风险、黑天鹅事件影响并提供优化建议...' ]]
+                </div>
+            </div>
+
+            <!-- 详细分析面板 -->
+            <!-- 修改详细分析面板部分 -->
+            <div class="card" style="margin: 0 16px 16px 16px;">
+                <div class="card-title" style="cursor: pointer;" @click="toggleDetailedAnalysis">
+                    📋 详细分析报告
+                    <span style="font-size: 12px; color: #666;">(点击{{ showDetailedAnalysis ? '收起' : '展开' }})</span>
+                    <span style="margin-left: auto;">[[ showDetailedAnalysis ? '▼' : '▶' ]]</span>
+                </div>
+                <div v-show="showDetailedAnalysis"
+                     style="font-size: 13px; line-height: 1.8; max-height: 500px; overflow-y: auto;">
+                    <div v-html="detailedAnalysisHtml" style="white-space: pre-wrap;"></div>
+                    <div v-if="analyzing" class="loading" style="margin: 10px auto;"></div>
+
+                    <div style="margin-top: 20px; display: flex; gap: 10px; flex-wrap: wrap;">
+                        <button class="btn btn-primary" @click="generateDetailedAnalysis" :disabled="analyzing">📊
+                            生成详细分析
+                        </button>
+                        <button class="btn" @click="getOptimizationSuggestions" :disabled="analyzing">💡 获取优化建议
+                        </button>
+                        <button class="btn" @click="exportAnalysis">📄 导出分析报告</button>
+                    </div>
+
+                    <div v-if="optimizationSuggestions.length > 0"
+                         style="margin-top: 20px; background: #f8f9fa; padding: 15px; border-radius: 12px;">
+                        <div style="font-weight: 600; margin-bottom: 12px;">🎯 个性化优化建议</div>
+                        <div v-for="(sug, idx) in optimizationSuggestions" :key="idx"
+                             style="margin-bottom: 15px; padding: 10px; background: white; border-radius: 8px;">
+                            <div style="font-weight: 500;">[[ sug.content ]]</div>
+                            <div style="font-size: 12px; color: #666; margin-top: 5px;">预期效果: [[ sug.effect ]]</div>
+                            <div style="font-size: 12px; margin-top: 3px;">
+                                <span :class="['risk-badge', getDifficultyClass(sug.difficulty)]">[[ sug.difficulty ]]</span>
+                            </div>
+                        </div>
+                        <button class="btn" @click="applySuggestions" style="margin-top: 10px;">✅ 一键应用建议</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- AI对话区 -->
+        <div class="chat-area">
+            <div class="card" style="margin: 0; border-radius: 0;">
+                <div class="card-title">🤖 AI财务顾问</div>
+            </div>
+
+            <div class="chat-messages" ref="chatMessages">
+                <div v-for="msg in messages" :key="msg.id" :class="['message', msg.role]">
+                    <div class="message-content">[[ msg.content ]]</div>
+                </div>
+                <div v-if="chatLoading" class="message assistant">
+                    <div class="loading"></div>
+                </div>
+            </div>
+
+            <div class="chat-input">
+                <input type="text" v-model="chatInput"
+                       placeholder="描述你的人生规划，如：我28岁，年收入32万，想30岁买房，35岁要孩子..."
+                       @keyup.enter="sendMessage">
+                <button @click="sendMessage">发送</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    new Vue({
+        el: '#app',
+        delimiters: ['[[', ']]'],
+        data: {
+            categories: {},
+            expandedCategories: {},
+            decisions: [],
+            userProfile: {
+                current_age: 28,
+                annual_income: 32,
+                annual_expense: 18,
+                net_worth: 58,
+                life_expectancy: 85,
+                industry: 'technology'
+            },
+            macroParams: {
+                inflation: 2.5,
+                investment_return: 5.0,
+                volatility: 0.15
+            },
+            riskParams: {
+                base_unemployment_rate: 0.035,
+                income_decline_probability: 0.05,
+                black_swan_probability: 0.008
+            },
+            simulationResults: {},
+            aiInsights: '',
+            simulating: false,
+            chart: null,
+            messages: [
+                { id: 1, role: 'assistant', content: '你好！我是你的财务模拟助手。\n\n我考虑了：\n• 失业风险（随年龄和行业变化）\n• 收入下降（中年危机、行业衰退）\n• 黑天鹅事件（金融危机、行业颠覆）\n• 找工作难度（失业持续时间）\n\n你可以用自然语言描述人生规划，我会帮你分析真实世界的不确定性。' }
+            ],
+            chatInput: '',
+            chatLoading: false,
+            showDetailedAnalysis: true,
+            detailedAnalysisHtml: '',
+            analyzing: false,
+            optimizationSuggestions: []
+        },
+        mounted() {
+            this.loadCategories();
+            this.initChart();
+        },
+        methods: {
+            async loadCategories() {
+                try {
+                    const response = await fetch('/api/categories');
+                    const data = await response.json();
+                    this.categories = data;
+                    for (let key in this.categories) {
+                        this.$set(this.expandedCategories, key, true);
+                    }
+                } catch (error) {
+                    console.error('加载分类失败:', error);
+                }
+            },
+            initChart() {
+                this.chart = echarts.init(document.getElementById('chart'));
+                this.chart.setOption({
+                    title: { text: '净资产趋势预测（含风险模拟）', left: 'center' },
+                    tooltip: { trigger: 'axis' },
+                    legend: { data: ['10%分位(保守)', '25%分位', '50%分位(中位数)', '75%分位', '90%分位(乐观)'], bottom: 0 },
+                    xAxis: { name: '年龄', type: 'category' },
+                    yAxis: { name: '净资产（万）', type: 'value' },
+                    series: []
+                });
+            },
+            toggleCategory(catKey) {
+                this.expandedCategories[catKey] = !this.expandedCategories[catKey];
+            },
+            toggleDetailedAnalysis() {
+                this.showDetailedAnalysis = !this.showDetailedAnalysis;
+            },
+            isFactorAdded(factorId) {
+                return this.decisions.some(d => d.type === factorId);
+            },
+            addDecision(factor) {
+                const age = prompt(`设置"${factor.name}"的发生年龄:`, this.userProfile.current_age);
+                if (!age) return;
+
+                const decision = {
+                    id: factor.id + '_' + Date.now(),
+                    type: factor.id,
+                    name: factor.name,
+                    age: parseInt(age),
+                    one_time_cashflow: 0,
+                    income_change: null,
+                    expense_change: null,
+                    description: ''
+                };
+
+                if (factor.id === 'job_change') {
+                    decision.income_change = { type: 'percent', value: 30 };
+                    decision.description = '职业转换，薪资提升30%';
+                } else if (factor.id === 'buy_house') {
+                    decision.house_price = 500;
+                    decision.down_payment_ratio = 0.3;
+                    decision.mortgage = 1.8;
+                    decision.one_time_cashflow = -150;
+                    decision.expense_change = { type: 'absolute', value: 21.6 };
+                    decision.description = '购房，月供1.8万';
+                } else if (factor.id === 'child_birth') {
+                    decision.monthly_expense_increase = 0.35;
+                    decision.expense_change = { type: 'absolute', value: 4.2 };
+                    decision.description = '生育，月增支出3500元';
+                } else if (factor.id === 'promotion') {
+                    decision.income_change = { type: 'percent', value: 25 };
+                    decision.description = '晋升，薪资提升25%';
+                } else if (factor.id === 'entrepreneurship') {
+                    decision.one_time_cashflow = -50;
+                    decision.income_change = { type: 'percent', value: 100 };
+                    decision.description = '创业，投入50万，成功后收入翻倍';
+                }
+
+                this.decisions.push(decision);
+                this.addMessage('assistant', `已添加"${factor.name}"决策（${age}岁）。你可以继续添加，或点击"运行模拟"查看包含失业风险的结果。`);
+            },
+            removeDecision(index) {
+                const removed = this.decisions[index];
+                this.decisions.splice(index, 1);
+                this.addMessage('assistant', `已移除"${removed.name}"决策。`);
+            },
+            editUserProfile() {
+                const newAge = prompt('当前年龄:', this.userProfile.current_age);
+                const newIncome = prompt('年收入（万）:', this.userProfile.annual_income);
+                const newExpense = prompt('年支出（万）:', this.userProfile.annual_expense);
+                const newNetWorth = prompt('净资产（万）:', this.userProfile.net_worth);
+
+                if (newAge) this.userProfile.current_age = parseInt(newAge);
+                if (newIncome) this.userProfile.annual_income = parseFloat(newIncome);
+                if (newExpense) this.userProfile.annual_expense = parseFloat(newExpense);
+                if (newNetWorth) this.userProfile.net_worth = parseFloat(newNetWorth);
+            },
+            getIndustryName(code) {
+                const names = {
+                    'technology': '互联网/科技',
+                    'finance': '金融',
+                    'manufacturing': '制造业',
+                    'education': '教育',
+                    'healthcare': '医疗健康',
+                    'real_estate': '房地产'
+                };
+                return names[code] || code;
+            },
+            async runSimulation() {
+                this.simulating = true;
+
+                try {
+                    const response = await fetch('/api/simulate', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            user_profile: this.userProfile,
+                            decisions: this.decisions,
+                            macro_params: this.macroParams,
+                            risk_params: this.riskParams
+                        })
+                    });
+
+                    const data = await response.json();
+                    if (data.success) {
+                        this.simulationResults = data.results;
+                        this.aiInsights = data.ai_insights;
+                        this.renderChart(data.results);
+                        // 模拟成功后自动生成详细分析
+                        this.generateDetailedAnalysis();
+                    } else {
+                        this.addMessage('assistant', '模拟失败：' + (data.error || '未知错误'));
+                    }
+                } catch (error) {
+                    console.error('模拟失败:', error);
+                    this.addMessage('assistant', '模拟失败，请重试。');
+                } finally {
+                    this.simulating = false;
+                }
+            },
+            renderChart(results) {
+    if (!this.chart) return;
+
+    const ages = results.ages || [];
+    const p10 = results.p10 || [];
+    const p25 = results.p25 || [];
+    const p50 = results.p50 || [];
+    const p75 = results.p75 || [];
+    const p90 = results.p90 || [];
+
+    this.chart.setOption({
+        xAxis: { name: '年龄', type: 'category', data: ages },
+        yAxis: {
+            name: '净资产',
+            type: 'value',
+            axisLabel: {
+                formatter: function(value) {
+                    if (value >= 10000) {
+                        return (value / 10000).toFixed(1) + '亿';
+                    } else if (value >= 1000) {
+                        return (value / 1000).toFixed(1) + '千万';
+                    } else {
+                        return value + '万';
+                    }
+                }
+            }
+        },
+        tooltip: {
+            formatter: function(params) {
+                let result = params[0].axisValue + '岁<br>';
+                params.forEach(p => {
+                    let value = p.value;
+                    let displayValue;
+                    if (value >= 10000) {
+                        displayValue = (value / 10000).toFixed(2) + '亿';
+                    } else {
+                        displayValue = value.toFixed(0) + '万';
+                    }
+                    result += p.marker + p.seriesName + ': ' + displayValue + '<br>';
+                });
+                return result;
+            }
+        },
+        series: [
+            { name: '10%分位(保守)', type: 'line', data: p10, lineStyle: { color: '#ff9800', width: 1, type: 'dashed' }, areaStyle: { opacity: 0.05 } },
+            { name: '25%分位', type: 'line', data: p25, lineStyle: { color: '#ffc107', width: 1 }, areaStyle: { opacity: 0.05 } },
+            { name: '50%分位(中位数)', type: 'line', data: p50, lineStyle: { color: '#667eea', width: 2 } },
+            { name: '75%分位', type: 'line', data: p75, lineStyle: { color: '#4caf50', width: 1 } },
+            { name: '90%分位(乐观)', type: 'line', data: p90, lineStyle: { color: '#2e7d32', width: 1, type: 'dashed' }, areaStyle: { opacity: 0.05 } }
+        ]
+    });
+},
+            async sendMessage() {
+                if (!this.chatInput.trim()) return;
+
+                const userInput = this.chatInput;
+                this.addMessage('user', userInput);
+                this.chatInput = '';
+                this.chatLoading = true;
+
+                try {
+                    const response = await fetch('/api/ai-parse', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            input: userInput,
+                            current_config: {
+                                user_profile: this.userProfile,
+                                decisions: this.decisions
+                            }
+                        })
+                    });
+
+                    const data = await response.json();
+                    if (data.success && data.data) {
+                        const parsed = data.data;
+
+                        if (parsed.user_profile) {
+                            Object.assign(this.userProfile, parsed.user_profile);
+                        }
+
+                        if (parsed.risk_preference) {
+                            Object.assign(this.riskParams, parsed.risk_preference);
+                        }
+
+                        if (parsed.decisions && parsed.decisions.length) {
+                            for (var i = 0; i < parsed.decisions.length; i++) {
+                                var dec = parsed.decisions[i];
+                                dec.id = dec.type + '_' + Date.now() + '_' + i;
+                                this.decisions.push(dec);
+                            }
+                            var decisionNames = parsed.decisions.map(function(d) { return d.name; }).join('、');
+                            this.addMessage('assistant', '已识别并添加 ' + parsed.decisions.length + ' 个决策：' + decisionNames);
+                        } else {
+                            this.addMessage('assistant', '已分析你的输入，但没有识别到明确的决策。请提供更具体的信息，如"我想在30岁买房"。');
+                        }
+
+                        this.runSimulation();
+                    } else {
+                        this.addMessage('assistant', '我理解了你说的内容，但需要更具体的信息来生成模拟。可以告诉我：年龄、收入、以及具体的人生规划吗？');
+                    }
+                } catch (error) {
+                    console.error('AI解析失败:', error);
+                    this.addMessage('assistant', '抱歉，处理你的请求时出错了。请稍后重试。');
+                } finally {
+                    this.chatLoading = false;
+                }
+            },
+            addMessage(role, content) {
+                this.messages.push({
+                    id: Date.now(),
+                    role: role,
+                    content: content
+                });
+                this.$nextTick(function() {
+                    var container = this.$refs.chatMessages;
+                    if (container) container.scrollTop = container.scrollHeight;
+                }.bind(this));
+            },
+            async loadTemplate(templateId) {
+                try {
+                    const response = await fetch('/api/template/' + templateId);
+                    const data = await response.json();
+                    if (data.success) {
+                        const template = data.template;
+                        this.userProfile = template.user_profile;
+                        this.decisions = template.decisions;
+                        this.addMessage('assistant', '已加载模板"' + template.name + '"：' + template.description + '\n\n该模板已包含失业风险分析，点击"运行模拟"查看结果。');
+                        this.runSimulation();
+                    }
+                } catch (error) {
+                    console.error('加载模板失败:', error);
+                }
+            },
+            clearAll() {
+                if (confirm('确定清空所有决策吗？')) {
+                    this.decisions = [];
+                    this.addMessage('assistant', '已清空所有决策。你可以重新添加决策因素。');
+                }
+            },
+            async exportConfig() {
+                const config = {
+                    user_profile: this.userProfile,
+                    decisions: this.decisions,
+                    macro_params: this.macroParams,
+                    risk_params: this.riskParams
+                };
+
+                try {
+                    const response = await fetch('/api/export-config', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ config: config })
+                    });
+
+                    const data = await response.json();
+                    if (data.success) {
+                        const blob = new Blob([data.config_json], { type: 'application/json' });
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = 'economic_simulator_' + Date.now() + '.json';
+                        a.click();
+                        URL.revokeObjectURL(url);
+                        this.addMessage('assistant', '配置已导出！');
+                    }
+                } catch (error) {
+                    console.error('导出失败:', error);
+                }
+            },
+            importConfig() {
+                const input = document.createElement('input');
+                input.type = 'file';
+                input.accept = '.json';
+                input.onchange = async function(e) {
+                    const file = e.target.files[0];
+                    const text = await file.text();
+
+                    const response = await fetch('/api/import-config', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ config_json: text })
+                    });
+
+                    const data = await response.json();
+                    if (data.success) {
+                        this.userProfile = data.config.user_profile;
+                        this.decisions = data.config.decisions;
+                        this.macroParams = data.config.macro_params;
+                        if (data.config.risk_params) {
+                            this.riskParams = data.config.risk_params;
+                        }
+                        this.addMessage('assistant', '配置已导入！');
+                        this.runSimulation();
+                    }
+                }.bind(this);
+                input.click();
+            },
+            formatMoney(value) {
+                if (!value) return '0';
+                // 后端返回的就是万元，直接显示
+                if (value >= 10000) {
+                    return (value / 10000).toFixed(1) + '亿';
+                } else if (value >= 1000) {
+                    return (value / 1000).toFixed(1) + '千万';
+                } else {
+                    return Math.round(value) + '万';
+                }
+            },
+            async generateDetailedAnalysis() {
+                if (!this.simulationResults || !this.simulationResults.final_net_worth) {
+                    this.addMessage('assistant', '请先运行模拟，然后再生成详细分析。');
+                    return;
+                }
+
+                this.analyzing = true;
+                this.detailedAnalysisHtml = '<div style="color: #666;">🤖 AI正在分析你的财务规划，请稍候...</div>';
+                this.showDetailedAnalysis = true;
+
+                try {
+                    const analysisData = {
+                        user_profile: this.userProfile,
+                        decisions: this.decisions,
+                        simulation_results: this.simulationResults,
+                        risk_params: this.riskParams
+                    };
+
+                    const response = await fetch('/api/stream-analysis', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(analysisData)
+                    });
+
+                    const reader = response.body.getReader();
+                    const decoder = new TextDecoder();
+                    let result = '';
+
+                    while (true) {
+                        const { done, value } = await reader.read();
+                        if (done) break;
+
+                        const chunk = decoder.decode(value);
+                        const lines = chunk.split('\n');
+
+                        for (const line of lines) {
+                            if (line.startsWith('data: ')) {
+                                const data = line.slice(6);
+                                if (data === '[DONE]') {
+                                    this.analyzing = false;
+                                    break;
+                                }
+                                try {
+                                    const parsed = JSON.parse(data);
+                                    if (parsed.content) {
+                                        result += parsed.content;
+                                        this.detailedAnalysisHtml = this.formatAnalysisText(result);
+                                    }
+                                } catch (e) {
+                                    // 忽略解析错误
+                                }
+                            }
+                        }
+                    }
+
+                    this.analyzing = false;
+                    this.addMessage('assistant', '详细分析报告已生成，请查看下方面板。');
+
+                } catch (error) {
+                    console.error('分析失败:', error);
+                    this.detailedAnalysisHtml = '<div style="color: #c62828;">分析失败，请重试。</div>';
+                    this.analyzing = false;
+                }
+            },
+            formatAnalysisText(text) {
+                let html = text.replace(/&/g, '&amp;')
+                               .replace(/</g, '&lt;')
+                               .replace(/>/g, '&gt;')
+                               .replace(/\n/g, '<br>');
+
+                html = html.replace(/^# (.*?)$/gm, '<h3 style="color: #667eea; margin: 15px 0 10px 0;">$1</h3>');
+                html = html.replace(/^## (.*?)$/gm, '<h4 style="color: #764ba2; margin: 12px 0 8px 0;">$1</h4>');
+                html = html.replace(/^### (.*?)$/gm, '<h5 style="color: #555; margin: 10px 0 6px 0;">$1</h5>');
+                html = html.replace(/^- (.*?)$/gm, '<li style="margin-left: 20px;">$1</li>');
+                html = html.replace(/^• (.*?)$/gm, '<li style="margin-left: 20px;">$1</li>');
+                html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+                html = html.replace(/^> (.*?)$/gm, '<div style="background: #f5f5f5; padding: 10px; border-left: 3px solid #667eea; margin: 10px 0;">$1</div>');
+                html = html.replace(/(\d+\.?\d*万)/g, '<span style="color: #667eea; font-weight: bold;">$1</span>');
+                html = html.replace(/(\d+)%/g, '<span style="color: #ff9800; font-weight: bold;">$1%</span>');
+
+                return html;
+            },
+            async getOptimizationSuggestions() {
+                if (!this.simulationResults || !this.simulationResults.final_net_worth) {
+                    this.addMessage('assistant', '请先运行模拟。');
+                    return;
+                }
+
+                this.analyzing = true;
+
+                try {
+                    const response = await fetch('/api/optimization-suggestions', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            user_profile: this.userProfile,
+                            decisions: this.decisions,
+                            simulation_results: this.simulationResults,
+                            risk_params: this.riskParams
+                        })
+                    });
+
+                    const data = await response.json();
+                    if (data.success) {
+                        this.optimizationSuggestions = data.suggestions;
+                        this.addMessage('assistant', '已生成' + data.suggestions.length + '条优化建议，请在详细分析面板查看。');
+                    }
+                } catch (error) {
+                    console.error('获取建议失败:', error);
+                } finally {
+                    this.analyzing = false;
+                }
+            },
+            applySuggestions() {
+                if (this.optimizationSuggestions.length === 0) return;
+
+                for (const sug of this.optimizationSuggestions) {
+                    if (sug.content.includes('定投') || sug.content.includes('投资')) {
+                        if (!this.decisions.some(d => d.type === 'dca_plan')) {
+                            this.decisions.push({
+                                id: 'dca_plan_' + Date.now(),
+                                type: 'dca_plan',
+                                name: '定投计划',
+                                age: this.userProfile.current_age,
+                                one_time_cashflow: 0,
+                                description: '每月定投3000元'
+                            });
+                        }
+                    }
+
+                    if (sug.content.includes('应急') || sug.content.includes('储备金')) {
+                        this.userProfile.net_worth += 10;
+                        this.userProfile.annual_expense += 0.5;
+                    }
+
+                    if (sug.content.includes('资产配置') || sug.content.includes('权益类')) {
+                        this.macroParams.investment_return = 6.5;
+                    }
+                }
+
+                this.addMessage('assistant', '已应用优化建议，重新运行模拟查看效果。');
+                this.runSimulation();
+            },
+            exportAnalysis() {
+                const report = `
+个人财务模拟分析报告
+生成时间: ${new Date().toLocaleString()}
+
+一、用户画像
+- 年龄: ${this.userProfile.current_age}岁
+- 年收入: ${this.userProfile.annual_income}万
+- 年支出: ${this.userProfile.annual_expense}万
+- 净资产: ${this.userProfile.net_worth}万
+- 行业: ${this.getIndustryName(this.userProfile.industry)}
+
+二、模拟结果
+- 60岁净资产中位数: ${this.formatMoney(this.simulationResults.final_net_worth || 0)}
+- 财务自由年龄: ${this.simulationResults.fi_age || '无法达到'}岁
+- 失业概率: ${((this.simulationResults.unemployment_probability || 0) * 100).toFixed(1)}%
+- 平均失业时长: ${(this.simulationResults.avg_unemployment_months || 0).toFixed(1)}个月
+
+三、AI分析报告
+${this.detailedAnalysisHtml.replace(/<[^>]*>/g, '')}
+
+四、优化建议
+${this.optimizationSuggestions.map(s => `- ${s.content}\n  预期效果: ${s.effect}\n  难度: ${s.difficulty}`).join('\n\n')}
+                `;
+
+                const blob = new Blob([report], { type: 'text/plain' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'financial_analysis_report_' + Date.now() + '.txt';
+                a.click();
+                URL.revokeObjectURL(url);
+
+                this.addMessage('assistant', '分析报告已导出！');
+            },
+            getDifficultyClass(difficulty) {
+                if (difficulty === '简单') return 'risk-low';
+                if (difficulty === '中等') return 'risk-medium';
+                return 'risk-high';
+            }
+        }
+    });
+</script>
+</body>
+</html>
