@@ -7,6 +7,10 @@ from flask import Flask, request, jsonify, send_file, Response, stream_with_cont
 from flask_cors import CORS
 import os
 
+from china_finance import estimate_wan, normalize_rules
+from china_data import start_scheduler, refresh_async, get_status as get_data_status, get_stats, get_period
+from global_portfolio import analyze_portfolio, options as portfolio_options
+
 app = Flask(__name__)
 app.secret_key = 'economic_simulator_secret_key_2024'
 CORS(app)
@@ -99,13 +103,35 @@ DECISION_CATEGORIES = {
 class EnhancedEconomicSimulator:
     """增强版经济模拟器 - 包含失业风险、收入波动、黑天鹅事件"""
 
-    def __init__(self, user_profile, decisions, macro_params, risk_params):
+    def __init__(self, user_profile, decisions, macro_params, risk_params, china_rules=None, portfolio=None):
         self.user = user_profile
         self.decisions = sorted(decisions, key=lambda x: x.get('age', 999))
         self.macro = macro_params
         self.risk = risk_params
         self.current_age = user_profile.get('current_age', 25)
         self.life_expectancy = user_profile.get('life_expectancy', 85)
+        self.portfolio_summary = analyze_portfolio(portfolio) if portfolio else None
+        if china_rules:
+            self.china_rules = normalize_rules(china_rules)
+            self.china_enabled = bool(self.china_rules.get('enabled'))
+        else:
+            self.china_rules = normalize_rules({'enabled': False})
+            self.china_enabled = False
+        self.retirement_age = int(self.china_rules.get('retirement_age', 60))
+        self.china_summary = self._build_china_summary()
+
+    def _build_china_summary(self):
+        if not self.china_enabled:
+            return {'enabled': False}
+        gross = float(self.user.get('annual_income', 0) or 0)
+        summary = estimate_wan(gross, self.china_rules)
+        if self.current_age >= self.retirement_age:
+            pension = gross * self.china_rules.get('pension_replacement_rate', 0.4)
+            summary['pension_income'] = pension
+            summary['gross_income'] = pension
+            summary['net_income'] = pension
+            summary['effective_rate'] = 0.0
+        return summary
 
     def run_monte_carlo(self, iterations=2000):
         """运行蒙特卡洛模拟"""
@@ -127,6 +153,8 @@ class EnhancedEconomicSimulator:
         percentiles['unemployment_probability'] = sum(1 for u in unemployment_events if u > 0) / iterations
         percentiles['avg_unemployment_months'] = np.mean(unemployment_events)
         percentiles['black_swan_probability'] = sum(1 for b in black_swan_events if b > 0) / iterations
+        percentiles['china_summary'] = self.china_summary
+        percentiles['portfolio_summary'] = self.portfolio_summary
 
         return percentiles
 
@@ -190,26 +218,32 @@ class EnhancedEconomicSimulator:
         return False, None
 
     def _simulate_single_path(self):
-        """单次模拟路径 - 修复净资产计算"""
+        """单次模拟路径。开启中国规则后，收入按个税/五险一金/公积金折算，退休后领取养老金。"""
         age = self.current_age
         net_worth = float(self.user.get('net_worth', 0))
         annual_income = float(self.user.get('annual_income', 0))
         annual_expense = float(self.user.get('annual_expense', 0))
 
-        expected_return = self.macro.get('investment_return', 5.0) / 100
-        volatility = self.macro.get('volatility', 0.15)
+        if self.portfolio_summary:
+            expected_return = self.portfolio_summary.get('expected_return', 0.05)
+            volatility = self.portfolio_summary.get('volatility', 0.15)
+        else:
+            expected_return = self.macro.get('investment_return', 5.0) / 100
+            volatility = self.macro.get('volatility', 0.15)
         inflation = self.macro.get('inflation', 2.5) / 100
 
         industry = self.user.get('industry', 'technology')
+        use_china = self.china_enabled
+        retirement_age = self.retirement_age
+        pension_income = 0.0
+        pension_started = False
+        last_gross_salary = annual_income
 
         yearly_net_worth = []
         decision_index = 0
         unemployment_months_total = 0
         black_swan_count = 0
         unemployed_until_age = None
-
-        # 记录上一年的值用于计算
-        prev_net_worth = net_worth
 
         while age <= self.life_expectancy:
             # 应用用户决策
@@ -220,24 +254,53 @@ class EnhancedEconomicSimulator:
                 )
                 decision_index += 1
 
-            # 处理失业状态
-            if unemployed_until_age and age < unemployed_until_age:
-                unemployment_benefit = annual_income * 0.3 / 12
-                actual_annual_income = unemployment_benefit * 12
-            else:
-                unemployed_until_age = None
-                actual_annual_income = annual_income
+            retired = use_china and age >= retirement_age
+            housing_fund_inflow = 0.0
 
-                is_unemployed, duration, new_income = self._check_unemployment(age, annual_income, industry)
-                if is_unemployed:
-                    unemployed_until_age = age + duration / 12
-                    unemployment_months_total += duration
-                    actual_annual_income = new_income
+            if retired:
+                if not pension_started:
+                    base_salary = last_gross_salary if last_gross_salary > 0 else annual_income
+                    pension_income = base_salary * self.china_rules.get('pension_replacement_rate', 0.4)
+                    pension_started = True
+                actual_annual_income = pension_income
+                annual_expense_this_year = annual_expense * self.china_rules.get('retirement_expense_ratio', 0.75)
+            else:
+                if annual_income > 0:
+                    last_gross_salary = annual_income
+
+                # 处理失业状态
+                if unemployed_until_age and age < unemployed_until_age:
+                    unemployment_benefit = annual_income * 0.3 / 12
+                    actual_annual_income = unemployment_benefit * 12
                 else:
-                    has_decline, decline_rate, new_income = self._check_income_decline(age, annual_income)
-                    if has_decline:
+                    unemployed_until_age = None
+                    actual_annual_income = annual_income
+
+                    is_unemployed, duration, new_income = self._check_unemployment(age, annual_income, industry)
+                    if is_unemployed:
+                        unemployed_until_age = age + duration / 12
+                        unemployment_months_total += duration
                         actual_annual_income = new_income
-                        annual_income = new_income
+                    else:
+                        has_decline, decline_rate, new_income = self._check_income_decline(age, annual_income)
+                        if has_decline:
+                            annual_income = new_income
+                        if use_china:
+                            take_home = estimate_wan(annual_income, self.china_rules)
+                            actual_annual_income = take_home.get('net_income', annual_income)
+                            housing_fund_inflow = (
+                                take_home.get('employee_housing', 0) +
+                                take_home.get('employer_housing', 0)
+                            )
+                        else:
+                            actual_annual_income = annual_income
+
+                # 失业期间领取失业保险金，不缴社保/公积金，也没有公积金入账
+                if use_china and unemployed_until_age and age < unemployed_until_age:
+                    actual_annual_income = annual_income * 0.3
+                    housing_fund_inflow = 0.0
+
+                annual_expense_this_year = annual_expense
 
             # 检查黑天鹅事件
             has_black_swan, event = self._check_black_swan(age)
@@ -245,7 +308,8 @@ class EnhancedEconomicSimulator:
             if has_black_swan:
                 black_swan_count += 1
                 black_swan_multiplier = 1 - event['market_drop']
-                actual_annual_income *= (1 - event['income_drop'])
+                if not retired:
+                    actual_annual_income *= (1 - event['income_drop'])
 
             # 投资收益（带随机波动）
             investment_return = np.random.normal(expected_return, volatility)
@@ -256,9 +320,10 @@ class EnhancedEconomicSimulator:
             investment_gain = net_worth * investment_return
             net_worth += investment_gain
 
-            # 加上年收入，减去年支出
+            # 加上税后收入、公积金入账，减去年支出
             net_worth += actual_annual_income
-            net_worth -= annual_expense
+            net_worth += housing_fund_inflow
+            net_worth -= annual_expense_this_year
 
             # 确保净资产不会负得离谱（但允许负债）
             net_worth = max(-500, min(10000000, net_worth))
@@ -269,8 +334,10 @@ class EnhancedEconomicSimulator:
             # 年龄增长
             age += 1
 
-            # 收入和支出随通胀增长（仅在非失业期）
-            if not unemployed_until_age or age >= unemployed_until_age:
+            # 收入/养老金和支出随通胀增长
+            if retired:
+                pension_income *= (1 + inflation)
+            elif not unemployed_until_age or age >= unemployed_until_age:
                 annual_income *= (1 + inflation)
             annual_expense *= (1 + inflation)
 
@@ -534,7 +601,54 @@ def ai_parse_user_input(user_input, current_config=None):
     return result
 
 
+# ==================== 中国官方基准 ====================
+
+def build_china_baseline():
+    """当前中国官方人均口径基准，用于一键设置。"""
+    stats = get_stats()
+    period = get_period()
+    income = round(float(stats.get('urban_income', 56502)) / 10000, 2)
+    expense = round(float(stats.get('urban_consumption', 35869)) / 10000, 2)
+    net_worth = round(float(stats.get('deposits_per_capita', 118900)) / 10000, 2)
+    life_expectancy = float(stats.get('life_expectancy', 79.25))
+    base_unemployment = float(stats.get('urban_unemployment', 0.052))
+
+    return {
+        'period': period,
+        'profile': {
+            'annual_income': income,
+            'annual_expense': expense,
+            'net_worth': net_worth,
+            'life_expectancy': life_expectancy,
+            'industry': 'national'
+        },
+        'risk': {
+            'base_unemployment_rate': base_unemployment,
+            'income_decline_probability': 0.05,
+            'black_swan_probability': 0.008
+        },
+        'china_rules': {
+            'enabled': False,
+            'city_tier': 'tier1',
+            'housing_fund_rate': 0.12,
+            'special_deduction': 0,
+            'retirement_age': 60
+        },
+        'official_fields': [
+            'annual_income', 'annual_expense', 'net_worth',
+            'life_expectancy', 'base_unemployment_rate'
+        ],
+        'assumption_fields': ['income_decline_probability', 'black_swan_probability'],
+        'note': '收入/支出采用城镇居民人均可支配收入与人均消费支出，属于税后口径，因此默认关闭个税/五险一金，避免重复扣减；净资产用住户人均存款近似，不含房产与负债；基础失业率采用 2025 年全国城镇调查失业率 5.2%，模型仍按年龄/行业系数调整；收入下降/黑天鹅为模型假设；年龄保留当前值。'
+    }
+
+
 # ==================== Flask 路由 ====================
+
+@app.before_request
+def ensure_data_scheduler():
+    start_scheduler()
+
 
 @app.route('/')
 def index():
@@ -546,6 +660,46 @@ def index():
 def get_categories():
     """获取决策因素分类"""
     return jsonify(DECISION_CATEGORIES)
+
+
+@app.route('/api/china-baseline')
+def get_china_baseline():
+    """当前中国官方人均数据的一键设置基准"""
+    return jsonify(build_china_baseline())
+
+
+@app.route('/api/data/status')
+def data_status():
+    """官方数据抓取状态"""
+    return jsonify(get_data_status())
+
+
+@app.route('/api/data/refresh', methods=['POST'])
+def data_refresh():
+    """异步触发官方数据刷新"""
+    started = refresh_async()
+    return jsonify({
+        'success': True,
+        'started': started,
+        'status': get_data_status()
+    })
+
+
+@app.route('/api/portfolio/options')
+def get_portfolio_options():
+    """全球资产配置的资产、预设与汇率假设"""
+    return jsonify(portfolio_options())
+
+
+@app.route('/api/portfolio/analyze', methods=['POST'])
+def analyze_portfolio_api():
+    """分析一组全球资产配置"""
+    try:
+        data = request.json or {}
+        raw = data.get('portfolio', data)
+        return jsonify({'success': True, 'summary': analyze_portfolio(raw)})
+    except Exception as exc:
+        return jsonify({'success': False, 'error': str(exc)}), 400
 
 
 @app.route('/api/simulate', methods=['POST'])
@@ -562,7 +716,7 @@ def simulate():
             'volatility': 0.15
         })
 
-        risk_params = data.get('risk_params', {
+        default_risk_params = {
             'base_unemployment_rate': 0.035,
             'income_decline_probability': 0.05,
             'black_swan_probability': 0.008,
@@ -572,12 +726,24 @@ def simulate():
                 'manufacturing': 1.0,
                 'education': 0.9,
                 'healthcare': 0.7,
-                'real_estate': 1.1
+                'real_estate': 1.1,
+                'national': 1.0
             }
-        })
+        }
+        risk_params = data.get('risk_params') or {}
+        for key, value in default_risk_params.items():
+            risk_params.setdefault(key, value)
+        risk_params['industry_risk'] = {
+            **default_risk_params['industry_risk'],
+            **(risk_params.get('industry_risk') or {})
+        }
+        china_rules = data.get('china_rules')
+        portfolio = data.get('portfolio')
 
-        simulator = EnhancedEconomicSimulator(user_profile, decisions, macro_params, risk_params)
-        results = simulator.run_monte_carlo(iterations=1500)
+        simulator = EnhancedEconomicSimulator(
+            user_profile, decisions, macro_params, risk_params, china_rules, portfolio
+        )
+        results = simulator.run_monte_carlo(iterations=2000)
 
         ai_insights = ai_analyze_results(results, user_profile, risk_params)
 
@@ -635,7 +801,7 @@ def stream_analysis():
         yield 'data: ' + json.dumps({'content': '## 一、核心指标解读\n\n'}) + '\n\n'
         time.sleep(0.05)
 
-        content = '根据您的财务规划，我们运行了 **1500次蒙特卡洛模拟**，综合考虑了失业风险、收入波动和黑天鹅事件。\n\n'
+        content = '根据您的财务规划，我们运行了 **2000次蒙特卡洛模拟**，综合考虑了失业风险、收入波动和黑天鹅事件。\n\n'
         yield 'data: ' + json.dumps({'content': content}) + '\n\n'
         time.sleep(0.05)
 
@@ -898,91 +1064,6 @@ def import_config():
             'success': False,
             'error': '无效的配置格式'
         })
-
-
-# 模板示例数据
-TEMPLATES = {
-    'graduate_school': {
-        'name': '🎓 读研深造',
-        'description': '26岁读研，2年脱产，毕业后薪资提升30%',
-        'user_profile': {
-            'current_age': 24,
-            'annual_income': 10,
-            'annual_expense': 8,
-            'net_worth': 5,
-            'life_expectancy': 85,
-            'industry': 'technology'
-        },
-        'decisions': [
-            {
-                'type': 'lifelong_learning',
-                'name': '读研',
-                'age': 26,
-                'one_time_cashflow': -15,
-                'income_change': {'type': 'percent', 'value': 30},
-                'description': '2年全日制硕士'
-            }
-        ]
-    },
-    'buy_house': {
-        'name': '🏠 买房一族',
-        'description': '30岁买房，一线城市，30年房贷',
-        'user_profile': {
-            'current_age': 28,
-            'annual_income': 30,
-            'annual_expense': 15,
-            'net_worth': 80,
-            'life_expectancy': 85,
-            'industry': 'finance'
-        },
-        'decisions': [
-            {
-                'type': 'buy_house',
-                'name': '购房',
-                'age': 30,
-                'house_price': 500,
-                'down_payment_ratio': 0.3,
-                'mortgage': 1.8,
-                'one_time_cashflow': -150,
-                'expense_change': {'type': 'absolute', 'value': 21.6},
-                'description': '500万房产，首付30%，月供1.8万'
-            }
-        ]
-    },
-    'fire_movement': {
-        'name': '🔥 FIRE运动',
-        'description': '40岁退休，4%法则，极简消费',
-        'user_profile': {
-            'current_age': 25,
-            'annual_income': 25,
-            'annual_expense': 12,
-            'net_worth': 30,
-            'life_expectancy': 85,
-            'industry': 'technology'
-        },
-        'decisions': [
-            {
-                'type': 'early_retirement',
-                'name': '提前退休',
-                'age': 40,
-                'income_change': {'type': 'percent', 'value': -100},
-                'description': '40岁实现财务自由'
-            }
-        ]
-    }
-}
-
-
-@app.route('/api/template/<template_id>', methods=['GET'])
-def get_template(template_id):
-    """获取示例模板"""
-    template = TEMPLATES.get(template_id)
-    if template:
-        return jsonify({
-            'success': True,
-            'template': template
-        })
-    return jsonify({'success': False, 'error': '模板不存在'})
 
 
 if __name__ == '__main__':

@@ -1,0 +1,76 @@
+{
+  "period": "2025",
+  "last_checked": "2026-12-07T12:00:00+08:00",
+  "last_success": "2026-12-07T12:00:00+08:00",
+  "last_error": null,
+  "stats": {
+    "national_income": 43377,
+    "urban_income": 56502,
+    "urban_consumption": 35869,
+    "national_income_median": 36231,
+    "non_private_wage": 129441,
+    "private_wage": 71590,
+    "wage_info_tech": 248752,
+    "wage_finance": 211164,
+    "wage_manufacturing": 113594,
+    "wage_education": 133539,
+    "wage_healthcare": 146266,
+    "private_info_tech": 128166,
+    "youth_unemployment": 0.165,
+    "unemployment_25_29": 0.069,
+    "unemployment_30_59": 0.039,
+    "deposits_per_capita": 118900,
+    "urban_unemployment": 0.052,
+    "life_expectancy": 79.25
+  },
+  "sources": {
+    "income": {
+      "key": "income",
+      "label": "居民收入与消费支出",
+      "publisher": "国家统计局",
+      "url": "https://www.cnfin.com/hg-lb/detail/20260119/4367558_1.html",
+      "frequency": "年度",
+      "ok": true,
+      "error": "",
+      "checked_at": "2026-12-07T12:00:00+08:00",
+      "last_success": "2026-12-07T12:00:00+08:00",
+      "note": "2025 年全国居民人均可支配收入 43,377 元；城镇居民 56,502 元；城镇居民人均消费支出 35,869 元；全国居民人均可支配收入中位数 36,231 元。"
+    },
+    "wages": {
+      "key": "wages",
+      "label": "城镇单位就业人员平均工资",
+      "publisher": "国家统计局",
+      "url": "https://www.stats.gov.cn/xxgk/sjfb/zxfb2020/202605/t20260515_1963707.html",
+      "frequency": "年度",
+      "ok": true,
+      "error": "",
+      "checked_at": "2026-12-07T12:00:00+08:00",
+      "last_success": "2026-12-07T12:00:00+08:00",
+      "note": "2025 年城镇非私营单位年平均工资 129,441 元；信息传输/软件业 248,752 元；金融业 211,164 元；制造业 113,594 元；教育 133,539 元；卫生和社会工作 146,266 元。"
+    },
+    "unemployment": {
+      "key": "unemployment",
+      "label": "分年龄组城镇调查失业率",
+      "publisher": "国家统计局",
+      "url": "https://data.stats.gov.cn/easyquery.htm?cn=A01",
+      "frequency": "月度",
+      "ok": false,
+      "error": "保留最近一次人工校准快照",
+      "checked_at": null,
+      "last_success": "2026-01-22T00:00:00+08:00",
+      "note": "2025 年全国城镇调查失业率平均值 5.2%；12 月 16–24 岁 16.5%、25–29 岁 6.9%、30–59 岁 3.9%；2025 年人均预期寿命 79.25 岁。"
+    },
+    "deposits": {
+      "key": "deposits",
+      "label": "住户存款与人均存款",
+      "publisher": "中国人民银行 / 中国经营报",
+      "url": "https://finance.sina.cn/2026-01-23/detail-inhihsry1020249.d.html",
+      "frequency": "月度",
+      "ok": true,
+      "error": "",
+      "checked_at": "2026-12-07T12:00:00+08:00",
+      "last_success": "2026-12-07T12:00:00+08:00",
+      "note": "2025 年末住户存款余额 167.04 万亿元，按全国人口计人均约 11.89 万元。"
+    }
+  }
+}

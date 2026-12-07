@@ -4,607 +4,1563 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <title>个人经济模拟器 - 人生决策沙盘 | 含失业风险 & 黑天鹅事件</title>
+    <title>个人经济模拟器 · 人生决策沙盘</title>
+    <meta name="theme-color" content="#07080b">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230a0b0f'/%3E%3Cpath d='M12 4 20 12 12 20 4 12Z' fill='none' stroke='%23c9a86a' stroke-width='1.3'/%3E%3Cpath d='M12 8v8M8 12h8' stroke='%23e3c88f' stroke-width='1.1'/%3E%3C/svg%3E">
     <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/vue@2.7.14/dist/vue.js"></script>
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg: #07080b;
+            --bg-soft: #0a0c11;
+            --surface: rgba(255, 255, 255, 0.032);
+            --surface-2: rgba(255, 255, 255, 0.055);
+            --line: rgba(255, 255, 255, 0.075);
+            --line-strong: rgba(255, 255, 255, 0.14);
+            --text: #edeae3;
+            --text-2: #a2a7b1;
+            --text-3: #6b707b;
+            --gold: #c9a86a;
+            --gold-soft: #e3c88f;
+            --mint: #7fc8b2;
+            --coral: #e0907f;
+            --blue: #8aa4ce;
+            --font: "Segoe UI Variable Display", "Segoe UI", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+            --mono: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
         }
+
+        html, body { height: 100%; }
 
         body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
+            font-family: var(--font);
+            color: var(--text);
+            background:
+                radial-gradient(1100px 720px at 10% -12%, rgba(201, 168, 106, 0.10), transparent 62%),
+                radial-gradient(900px 680px at 102% -4%, rgba(122, 148, 196, 0.09), transparent 60%),
+                radial-gradient(900px 620px at 52% 118%, rgba(127, 200, 178, 0.045), transparent 62%),
+                #07080b;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
             overflow: hidden;
         }
 
-        .app-container {
-            display: flex;
-            height: 100vh;
-            overflow: hidden;
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            z-index: 90;
+            pointer-events: none;
+            opacity: 0.018;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.6'/%3E%3C/svg%3E");
         }
+
+        [v-cloak] { display: none; }
+        button, input, select { font-family: inherit; }
+
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); border-radius: 99px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.2); }
+        * { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.14) transparent; }
+
+        .app-shell { height: 100vh; display: flex; flex-direction: column; }
+
+        /* ---------- header ---------- */
+        .app-header {
+            height: 72px;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 24px;
+            padding: 0 28px;
+            border-bottom: 1px solid var(--line);
+            background: rgba(7, 8, 11, 0.72);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            z-index: 20;
+        }
+
+        .brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
+
+        .brand-mark {
+            width: 38px; height: 38px;
+            flex-shrink: 0;
+            display: grid; place-items: center;
+            border: 1px solid rgba(201, 168, 106, 0.34);
+            border-radius: 11px;
+            background: linear-gradient(145deg, rgba(201, 168, 106, 0.14), rgba(201, 168, 106, 0.015));
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        }
+
+        .brand-eyebrow {
+            font-family: var(--mono);
+            font-size: 8.5px;
+            letter-spacing: 0.26em;
+            text-transform: uppercase;
+            color: var(--gold);
+            opacity: 0.85;
+        }
+
+        .brand-title {
+            font-size: 17px;
+            font-weight: 500;
+            letter-spacing: 0.18em;
+            margin-top: 3px;
+            color: #f4f0e7;
+            white-space: nowrap;
+        }
+
+        .header-meta { display: flex; align-items: center; gap: 22px; }
+
+        .header-stat { display: flex; flex-direction: column; gap: 3px; }
+        .header-stat span {
+            font-size: 8.5px;
+            letter-spacing: 0.16em;
+            color: var(--text-3);
+            text-transform: uppercase;
+        }
+        .header-stat b {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .status-pill {
+            display: inline-flex; align-items: center; gap: 7px;
+            height: 28px; padding: 0 12px;
+            border: 1px solid var(--line);
+            border-radius: 99px;
+            font-size: 10.5px;
+            letter-spacing: 0.04em;
+            color: var(--text-2);
+            background: var(--surface);
+            white-space: nowrap;
+        }
+        .status-pill i { width: 5px; height: 5px; border-radius: 50%; background: var(--text-3); }
+        .status-pill.is-busy { border-color: rgba(201, 168, 106, 0.32); color: var(--gold-soft); }
+        .status-pill.is-busy i { background: var(--gold); box-shadow: 0 0 0 3px rgba(201, 168, 106, 0.14); animation: pulse 1.4s ease-in-out infinite; }
+        .status-pill.is-done { border-color: rgba(127, 200, 178, 0.26); color: var(--mint); }
+        .status-pill.is-done i { background: var(--mint); box-shadow: 0 0 8px rgba(127, 200, 178, 0.6); }
+
+        /* ---------- layout ---------- */
+        .app-container { flex: 1; min-height: 0; display: flex; overflow: hidden; }
 
         .sidebar {
-            width: 340px;
-            background: white;
-            box-shadow: 2px 0 12px rgba(0,0,0,0.1);
-            display: flex;
-            flex-direction: column;
-            overflow-y: auto;
+            width: 352px;
             flex-shrink: 0;
-        }
-
-        .main-content {
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-            min-width: 0;
-        }
-
-        .chat-area {
-            width: 380px;
-            background: #f8f9fa;
-            border-left: 1px solid #e0e0e0;
-            display: flex;
-            flex-direction: column;
             overflow-y: auto;
-            flex-shrink: 0;
+            padding: 22px 20px 48px;
+            border-right: 1px solid var(--line);
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.022), rgba(255, 255, 255, 0) 42%);
         }
 
-        .card {
-            background: white;
-            border-radius: 12px;
-            padding: 16px;
-            margin: 12px;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        .panel { margin-bottom: 26px; }
+        .panel-head { display: flex; align-items: center; gap: 9px; margin-bottom: 13px; }
+        .panel-index {
+            font-family: var(--mono);
+            font-size: 8.5px;
+            color: var(--gold);
+            letter-spacing: 0.08em;
+            padding: 2px 5px;
+            border: 1px solid rgba(201, 168, 106, 0.22);
+            border-radius: 4px;
         }
-
-        .card-title {
-            font-size: 16px;
-            font-weight: 600;
-            margin-bottom: 12px;
-            color: #333;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            border-left: 3px solid #667eea;
-            padding-left: 10px;
-        }
-
-        .factor-tree {
-            flex: 1;
-            overflow-y: auto;
-        }
-
-        .factor-category {
-            margin-bottom: 16px;
-        }
-
-        .category-header {
-            background: #f5f5f5;
-            padding: 10px 12px;
-            font-weight: 600;
-            cursor: pointer;
-            border-radius: 8px;
-            display: flex;
-            justify-content: space-between;
-            transition: background 0.2s;
-        }
-
-        .category-header:hover {
-            background: #e8e8e8;
-        }
-
-        .factor-item {
-            padding: 10px 12px;
-            margin: 4px 0 4px 20px;
-            background: #fafafa;
-            border-radius: 8px;
-            cursor: pointer;
-            transition: all 0.2s;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .factor-item:hover {
-            background: #e3f2fd;
-            transform: translateX(4px);
-        }
-
-        .factor-item.enabled {
-            background: #e8f5e9;
-            border-left: 3px solid #4caf50;
-        }
-
-        .factor-switch {
+        .panel-title { font-size: 12.5px; font-weight: 600; letter-spacing: 0.12em; color: #ddd8cd; }
+        .panel-hint { margin-left: auto; font-size: 10px; color: var(--text-3); letter-spacing: 0.08em; }
+        .panel-action {
             margin-left: auto;
+            padding: 2px 0;
+            border: 0;
+            border-bottom: 1px solid transparent;
+            background: none;
+            color: var(--text-3);
+            font-size: 11px;
             cursor: pointer;
-            width: 40px;
-            height: 20px;
-            background: #ccc;
+            transition: color 0.18s, border-color 0.18s;
+        }
+        .panel-action:hover { color: var(--gold-soft); border-bottom-color: rgba(201, 168, 106, 0.4); }
+
+        /* ---------- profile ---------- */
+        .profile-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1px;
+            background: var(--line);
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        .profile-cell { background: #0b0d12; padding: 11px 13px; display: flex; flex-direction: column; gap: 5px; }
+        .profile-cell.wide { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; }
+        .cell-key { font-size: 10px; color: var(--text-3); letter-spacing: 0.06em; }
+        .cell-val { font-size: 17px; font-weight: 600; color: #f0ede5; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+        .cell-val small { font-size: 10px; font-weight: 400; color: var(--text-3); margin-left: 3px; }
+        .cell-val.sm { font-size: 12.5px; font-weight: 500; color: var(--text-2); letter-spacing: 0.04em; }
+
+        /* ---------- one-click official baseline ---------- */
+        .baseline-action {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            width: 100%;
+            padding: 12px 13px;
+            border: 1px solid rgba(201, 168, 106, 0.3);
             border-radius: 10px;
-            position: relative;
-            transition: 0.2s;
+            background: linear-gradient(135deg, rgba(201, 168, 106, 0.09), rgba(255, 255, 255, 0.015));
+            text-align: left;
+            cursor: pointer;
+            transition: transform 0.16s, border-color 0.16s, background 0.16s;
         }
-
-        .factor-switch.active {
-            background: #4caf50;
+        .baseline-action:hover {
+            transform: translateY(-1px);
+            border-color: rgba(201, 168, 106, 0.5);
+            background: rgba(201, 168, 106, 0.08);
         }
+        .baseline-action:disabled { opacity: 0.6; cursor: wait; transform: none; }
+        .baseline-title { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; color: var(--text); }
+        .baseline-meta { font-size: 9.5px; line-height: 1.55; color: var(--text-2); }
+        .baseline-hint { font-size: 9px; color: var(--text-3); }
+        .baseline-foot { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-top: 8px; }
+        .baseline-foot span { min-width: 0; font-size: 9px; line-height: 1.55; color: var(--text-3); }
+        .baseline-source-link {
+            flex-shrink: 0;
+            padding: 0;
+            border: 0;
+            border-bottom: 1px solid rgba(201, 168, 106, 0.3);
+            background: none;
+            color: var(--gold);
+            font-family: var(--font);
+            font-size: 9.5px;
+            line-height: 1.5;
+            cursor: pointer;
+            transition: color 0.18s, border-color 0.18s;
+        }
+        .baseline-source-link:hover { color: var(--gold-soft); border-bottom-color: var(--gold-soft); }
 
-        .factor-switch:after {
-            content: '';
-            width: 16px;
-            height: 16px;
-            background: white;
-            border-radius: 50%;
+        /* ---------- china financial rules ---------- */
+        .mini-switch { position: relative; width: 32px; height: 18px; margin-left: auto; flex-shrink: 0; cursor: pointer; }
+        .mini-switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+        .mini-switch span {
+            position: absolute;
+            inset: 0;
+            border: 1px solid var(--line);
+            border-radius: 99px;
+            background: rgba(255, 255, 255, 0.12);
+            transition: background 0.18s, border-color 0.18s;
+        }
+        .mini-switch span::after {
+            content: "";
             position: absolute;
             top: 2px;
             left: 2px;
-            transition: 0.2s;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #a2a7b1;
+            transition: left 0.18s, background 0.18s, box-shadow 0.18s;
         }
-
-        .factor-switch.active:after {
-            left: 22px;
+        .mini-switch input:checked + span { background: rgba(201, 168, 106, 0.3); border-color: rgba(201, 168, 106, 0.5); }
+        .mini-switch input:checked + span::after { left: 16px; background: var(--gold-soft); box-shadow: 0 0 6px rgba(201, 168, 106, 0.55); }
+        .china-rules { padding-top: 1px; }
+        .field-note { float: right; font-size: 9px; color: var(--text-3); font-weight: 400; }
+        .rule-note { margin-top: 8px; font-size: 9.5px; line-height: 1.65; color: var(--text-3); }
+        .china-summary { margin-top: 10px; padding: 10px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
+        .china-summary-row { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; font-size: 10px; color: var(--text-3); }
+        .china-summary-row b { font-weight: 600; color: var(--gold-soft); font-variant-numeric: tabular-nums; }
+        .data-live {
+            margin-top: 16px;
+            padding: 13px;
+            border: 1px solid rgba(201, 168, 106, 0.2);
+            border-radius: 10px;
+            background: rgba(201, 168, 106, 0.035);
         }
+        .data-live-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+        .data-live-title { font-size: 10px; font-weight: 600; letter-spacing: 0.12em; color: var(--gold-soft); }
+        .data-live-period { font-family: var(--mono); font-size: 9px; color: var(--text-3); }
+        .data-live-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 5px; font-size: 9.5px; color: var(--text-3); }
+        .data-live-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin-top: 10px; }
+        .data-live-cell span { display: block; font-size: 9px; color: var(--text-3); }
+        .data-live-cell b { display: block; margin-top: 3px; font-size: 12px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+        .data-live-actions { display: flex; align-items: center; gap: 10px; margin-top: 11px; }
+        .data-live-actions .btn { height: 28px; padding: 0 10px; font-size: 10px; }
+        .data-live-actions .loading { width: 12px; height: 12px; border-width: 1.2px; }
+        .data-live-error { font-size: 9px; line-height: 1.5; color: var(--coral); }
 
-        .chart-container {
-            height: 380px;
-            margin: 16px;
-            background: white;
-            border-radius: 12px;
-            padding: 12px;
-        }
-
-        .metrics-grid {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 12px;
-            margin: 16px;
-        }
-
-        .metric-card {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            padding: 14px;
-            border-radius: 12px;
-            text-align: center;
-            transition: transform 0.2s;
-        }
-
-        .metric-card:hover {
-            transform: translateY(-2px);
-        }
-
-        .metric-value {
-            font-size: 22px;
-            font-weight: bold;
-            margin: 6px 0;
-        }
-
-        .metric-label {
-            font-size: 11px;
-            opacity: 0.9;
-        }
-
-        .metric-sub {
-            font-size: 10px;
-            opacity: 0.7;
-            margin-top: 4px;
-        }
-
-        .chat-messages {
-            flex: 1;
-            overflow-y: auto;
-            padding: 16px;
-        }
-
-        .message {
+        /* ---------- global portfolio ---------- */
+        .portfolio-strip {
+            display: flex;
+            align-items: center;
+            gap: 22px;
+            flex-wrap: wrap;
             margin-bottom: 16px;
-            display: flex;
-            gap: 10px;
+            padding: 11px 16px;
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            background: linear-gradient(90deg, rgba(201, 168, 106, 0.045), rgba(255, 255, 255, 0.012));
         }
-
-        .message.user {
-            flex-direction: row-reverse;
-        }
-
-        .message-content {
-            max-width: 85%;
-            padding: 10px 14px;
-            border-radius: 18px;
-            font-size: 13px;
-            line-height: 1.5;
-            word-wrap: break-word;
-        }
-
-        .message.user .message-content {
-            background: #667eea;
-            color: white;
-        }
-
-        .message.assistant .message-content {
-            background: white;
-            color: #333;
-            border: 1px solid #e0e0e0;
-        }
-
-        .chat-input {
-            padding: 16px;
-            background: white;
-            border-top: 1px solid #e0e0e0;
-            display: flex;
-            gap: 8px;
-        }
-
-        .chat-input input {
-            flex: 1;
-            padding: 10px 14px;
-            border: 1px solid #ddd;
-            border-radius: 24px;
-            outline: none;
-            font-size: 14px;
-        }
-
-        .chat-input input:focus {
-            border-color: #667eea;
-        }
-
-        .chat-input button {
-            padding: 10px 20px;
-            background: #667eea;
-            color: white;
-            border: none;
-            border-radius: 24px;
+        .portfolio-strip-title { display: flex; flex-direction: column; gap: 3px; }
+        .portfolio-strip-title span { font-size: 8.5px; letter-spacing: 0.14em; color: var(--text-3); }
+        .portfolio-strip-title b { font-size: 11.5px; font-weight: 500; color: var(--text); letter-spacing: 0.04em; }
+        .portfolio-stat { display: flex; flex-direction: column; gap: 2px; }
+        .portfolio-stat span { font-size: 8.5px; letter-spacing: 0.08em; color: var(--text-3); }
+        .portfolio-stat b { font-size: 13px; font-weight: 600; color: var(--gold-soft); font-variant-numeric: tabular-nums; }
+        .portfolio-edit {
+            margin-left: auto;
+            padding: 0;
+            border: 0;
+            border-bottom: 1px solid rgba(201, 168, 106, 0.3);
+            background: none;
+            color: var(--gold);
+            font-family: var(--font);
+            font-size: 9.5px;
+            line-height: 1.6;
             cursor: pointer;
-            font-weight: 500;
-            transition: background 0.2s;
+        }
+        .portfolio-edit:hover { color: var(--gold-soft); }
+
+        .portfolio-modal { width: min(650px, 100%); }
+        .portfolio-presets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 13px; }
+        .portfolio-preset {
+            padding: 8px 9px;
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            background: var(--surface);
+            text-align: left;
+            cursor: pointer;
+            transition: border-color 0.16s, background 0.16s;
+        }
+        .portfolio-preset:hover { border-color: rgba(201, 168, 106, 0.3); background: rgba(201, 168, 106, 0.05); }
+        .portfolio-preset.active { border-color: rgba(201, 168, 106, 0.55); background: rgba(201, 168, 106, 0.08); }
+        .portfolio-preset b { display: block; font-size: 11px; font-weight: 600; color: var(--text); }
+        .portfolio-preset span { display: block; margin-top: 3px; font-size: 8.5px; line-height: 1.45; color: var(--text-3); }
+        .allocation-list { display: flex; flex-direction: column; gap: 9px; margin-top: 14px; }
+        .allocation-row { display: grid; grid-template-columns: 7px minmax(0, 1fr) 42px; align-items: center; gap: 3px 9px; }
+        .asset-dot { width: 7px; height: 7px; border-radius: 2px; }
+        .asset-main { display: flex; align-items: baseline; gap: 7px; min-width: 0; }
+        .asset-label { font-size: 11px; color: var(--text); white-space: nowrap; }
+        .asset-sub { font-size: 8.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .asset-weight { text-align: right; font-family: var(--mono); font-size: 9.5px; color: var(--gold-soft); font-variant-numeric: tabular-nums; }
+        .allocation-row input[type="range"] { grid-column: 2 / -1; width: 100%; margin: 2px 0 0; height: 3px; }
+        .alloc-total { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 10px; color: var(--text-3); }
+        .alloc-total b { color: var(--text); font-family: var(--mono); font-weight: 500; }
+        .alloc-total b.warn { color: var(--coral); }
+        .normalize-btn { padding: 0; border: 0; border-bottom: 1px solid rgba(201, 168, 106, 0.3); background: none; color: var(--gold); font-family: var(--font); font-size: 9.5px; cursor: pointer; }
+        .portfolio-preview {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 8px;
+            margin-top: 13px;
+            padding: 11px 12px;
+            border: 1px solid rgba(201, 168, 106, 0.18);
+            border-radius: 9px;
+            background: rgba(201, 168, 106, 0.035);
+        }
+        .portfolio-preview-cell span { display: block; font-size: 8.5px; color: var(--text-3); }
+        .portfolio-preview-cell b { display: block; margin-top: 3px; font-size: 13px; font-weight: 600; color: var(--gold-soft); font-variant-numeric: tabular-nums; }
+        .fx-box { margin-top: 13px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
+        .fx-head { font-size: 9px; font-weight: 600; letter-spacing: 0.12em; color: #ddd6c6; }
+        .fx-line { margin-top: 5px; font-size: 10px; line-height: 1.7; color: var(--text-2); }
+        .fx-note { margin-top: 4px; font-size: 9px; line-height: 1.6; color: var(--text-3); }
+        .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+        /* ---------- data basis modal ---------- */
+        .modal-mask {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            background: rgba(4, 5, 8, 0.72);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            animation: fadeIn 0.18s ease-out;
+        }
+        .source-modal {
+            width: min(560px, 100%);
+            max-height: min(720px, 86vh);
+            overflow-y: auto;
+            padding: 24px;
+            border: 1px solid var(--line-strong);
+            border-radius: 16px;
+            background: #0d0f14;
+            box-shadow: 0 30px 80px rgba(0, 0, 0, 0.62);
+            animation: modalIn 0.22s ease-out;
+        }
+        .source-modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+        .source-modal-title { font-size: 16px; font-weight: 600; letter-spacing: 0.06em; color: #f1ede4; }
+        .modal-close {
+            width: 28px;
+            height: 28px;
+            display: grid;
+            place-items: center;
+            flex-shrink: 0;
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            background: var(--surface);
+            color: var(--text-3);
+            font-size: 11px;
+            cursor: pointer;
+            transition: color 0.18s, border-color 0.18s;
+        }
+        .modal-close:hover { color: var(--text); border-color: var(--line-strong); }
+        .source-intro { margin-top: 13px; font-size: 11.5px; line-height: 1.75; color: var(--text-2); }
+        .source-list { margin-top: 6px; }
+        .source-item { padding: 13px 0; border-top: 1px solid var(--line); }
+        .source-item:first-child { border-top: 0; }
+        .source-top { display: flex; align-items: baseline; gap: 8px; }
+        .source-index { font-family: var(--mono); font-size: 8.5px; color: var(--gold); opacity: 0.85; }
+        .source-label { font-size: 12px; font-weight: 600; color: #e7e2d7; }
+        .source-note { margin-top: 5px; font-size: 11px; line-height: 1.75; color: var(--text-2); }
+        .source-link {
+            display: inline-block;
+            margin-top: 6px;
+            color: var(--gold);
+            font-size: 9.5px;
+            letter-spacing: 0.02em;
+            text-decoration: none;
+            border-bottom: 1px solid rgba(201, 168, 106, 0.28);
+        }
+        .source-link:hover { color: var(--gold-soft); border-bottom-color: var(--gold-soft); }
+        .method { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+        .method-title { font-size: 10px; font-weight: 600; letter-spacing: 0.14em; color: #ddd6c6; }
+        .method ul { margin: 8px 0 0 14px; }
+        .method li { margin: 5px 0; font-size: 10.5px; line-height: 1.75; color: var(--text-3); }
+        .source-disclaimer { margin-top: 14px; font-size: 9.5px; line-height: 1.7; color: var(--text-3); }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes modalIn { from { opacity: 0; transform: translateY(8px) scale(0.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
+
+        /* ---------- sliders / select ---------- */
+        .slider-block { margin-bottom: 15px; }
+        .slider-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 2px; }
+        .slider-label { font-size: 12px; color: var(--text-2); }
+        .slider-value { font-family: var(--mono); font-size: 11px; color: var(--gold-soft); font-variant-numeric: tabular-nums; }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 3px;
+            margin: 11px 0 3px;
+            border-radius: 99px;
+            background: rgba(255, 255, 255, 0.09);
+            outline: none;
+            cursor: pointer;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 13px; height: 13px;
+            border-radius: 50%;
+            background: #f3e7cd;
+            border: 1px solid #b08f54;
+            box-shadow: 0 0 0 4px rgba(201, 168, 106, 0.12), 0 2px 6px rgba(0, 0, 0, 0.6);
+            cursor: pointer;
+            transition: box-shadow 0.18s;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover { box-shadow: 0 0 0 6px rgba(201, 168, 106, 0.17), 0 2px 6px rgba(0, 0, 0, 0.6); }
+        input[type="range"]::-moz-range-thumb {
+            width: 12px; height: 12px;
+            border-radius: 50%;
+            background: #f3e7cd;
+            border: 1px solid #b08f54;
+            box-shadow: 0 0 0 4px rgba(201, 168, 106, 0.12);
+            cursor: pointer;
+        }
+        input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 6px rgba(201, 168, 106, 0.2); }
+
+        .field label { display: block; font-size: 12px; color: var(--text-2); margin-bottom: 8px; }
+        .select-wrap { position: relative; }
+        .select-wrap::after {
+            content: "⌄";
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-56%);
+            color: var(--text-3);
+            pointer-events: none;
+            font-size: 12px;
+        }
+        select {
+            appearance: none;
+            -webkit-appearance: none;
+            width: 100%;
+            height: 36px;
+            padding: 0 34px 0 11px;
+            border: 1px solid var(--line);
+            border-radius: 9px;
+            background: var(--surface);
+            color: var(--text);
+            font-size: 12px;
+            outline: none;
+            cursor: pointer;
+            transition: border-color 0.18s, background 0.18s;
+        }
+        select:hover, select:focus { border-color: var(--line-strong); background: var(--surface-2); }
+        select option { background: #12151b; color: var(--text); }
+
+        /* ---------- decisions ---------- */
+        .decision-list { display: flex; flex-direction: column; gap: 7px; max-height: 214px; overflow-y: auto; padding-right: 2px; }
+        .decision-item {
+            display: flex; align-items: center; gap: 10px;
+            padding: 8px 10px;
+            border: 1px solid var(--line);
+            border-radius: 9px;
+            background: var(--surface);
+            transition: border-color 0.18s, background 0.18s;
+        }
+        .decision-item:hover { border-color: var(--line-strong); background: var(--surface-2); }
+        .decision-index { font-family: var(--mono); font-size: 9px; color: var(--gold); opacity: 0.8; }
+        .decision-main { flex: 1; display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+        .decision-name { font-size: 12.5px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .decision-meta { font-size: 10.5px; color: var(--text-3); white-space: nowrap; }
+        .icon-btn {
+            width: 22px; height: 22px;
+            display: grid; place-items: center;
+            border: 0; border-radius: 6px;
+            background: transparent;
+            color: var(--text-3);
+            font-size: 11px; line-height: 1;
+            cursor: pointer;
+            transition: color 0.18s, background 0.18s;
+        }
+        .icon-btn:hover { color: var(--coral); background: rgba(224, 144, 127, 0.1); }
+        .empty-state {
+            padding: 18px 14px;
+            border: 1px dashed var(--line-strong);
+            border-radius: 10px;
+            text-align: center;
+            font-size: 11.5px;
+            line-height: 1.7;
+            color: var(--text-3);
         }
 
-        .chat-input button:hover {
-            background: #5a67d8;
+        /* ---------- factor library ---------- */
+        .factor-category { border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+        .factor-category:last-child { border-bottom: 0; }
+        .category-header { display: flex; align-items: center; gap: 9px; padding: 10px 4px; cursor: pointer; user-select: none; }
+        .category-name { font-size: 12px; color: var(--text-2); letter-spacing: 0.05em; transition: color 0.18s; }
+        .category-header:hover .category-name { color: var(--text); }
+        .category-count {
+            font-family: var(--mono);
+            font-size: 9px;
+            color: var(--text-3);
+            padding: 1px 5px;
+            border: 1px solid var(--line);
+            border-radius: 99px;
         }
+        .chevron { margin-left: auto; color: var(--text-3); font-size: 11px; line-height: 1; transition: transform 0.22s; }
+        .chevron.open { transform: rotate(180deg); }
+        .factor-items { padding: 2px 0 8px; }
+        .factor-item {
+            display: flex; align-items: center; gap: 9px;
+            padding: 7px 9px;
+            border: 1px solid transparent;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.16s, border-color 0.16s;
+        }
+        .factor-item:hover { background: var(--surface); border-color: var(--line); }
+        .factor-item.enabled { background: rgba(201, 168, 106, 0.055); border-color: rgba(201, 168, 106, 0.18); }
+        .factor-icon {
+            width: 23px; height: 23px;
+            flex-shrink: 0;
+            display: grid; place-items: center;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.04);
+            font-size: 12px;
+            filter: grayscale(0.25);
+        }
+        .factor-item.enabled .factor-icon { background: rgba(201, 168, 106, 0.12); }
+        .factor-name { font-size: 12px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .factor-item.enabled .factor-name { color: var(--text); }
+        .factor-switch {
+            margin-left: auto;
+            width: 15px; height: 15px;
+            flex-shrink: 0;
+            display: grid; place-items: center;
+            border: 1px solid var(--line-strong);
+            border-radius: 50%;
+            transition: background 0.18s, border-color 0.18s;
+        }
+        .factor-switch::after { content: "+"; font-size: 10px; line-height: 1; color: var(--text-3); }
+        .factor-item:hover .factor-switch { border-color: var(--gold); }
+        .factor-switch.active { background: var(--gold); border-color: var(--gold); }
+        .factor-switch.active::after { content: "✓"; color: #0b0906; font-size: 9px; font-weight: 700; }
+
+        /* ---------- main ---------- */
+        .main-content { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
 
         .toolbar {
-            background: white;
-            padding: 10px 16px;
-            display: flex;
+            flex-shrink: 0;
+            display: flex; align-items: center; flex-wrap: wrap;
             gap: 10px;
-            border-bottom: 1px solid #e0e0e0;
-            flex-wrap: wrap;
+            padding: 13px 28px;
+            border-bottom: 1px solid var(--line);
+            background: rgba(9, 10, 14, 0.5);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
         }
+        .toolbar-group { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+        .toolbar-label {
+            margin-right: 3px;
+            font-family: var(--mono);
+            font-size: 8.5px;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+            color: var(--text-3);
+        }
+        .toolbar-spacer { flex: 1; }
 
         .btn {
-            padding: 6px 14px;
+            height: 31px;
+            padding: 0 13px;
+            display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+            border: 1px solid var(--line);
             border-radius: 8px;
-            border: 1px solid #ddd;
-            background: white;
+            background: var(--surface);
+            color: var(--text-2);
+            font-size: 11.5px;
+            letter-spacing: 0.03em;
+            white-space: nowrap;
             cursor: pointer;
-            transition: all 0.2s;
-            font-size: 13px;
+            transition: transform 0.18s, color 0.18s, border-color 0.18s, background 0.18s;
         }
-
-        .btn:hover {
-            background: #f5f5f5;
-            border-color: #667eea;
-        }
-
+        .btn:hover { color: var(--text); border-color: var(--line-strong); background: var(--surface-2); transform: translateY(-1px); }
+        .btn:active { transform: translateY(0); }
+        .btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
         .btn-primary {
-            background: #667eea;
-            border-color: #667eea;
-            color: white;
+            height: 33px;
+            padding: 0 20px;
+            border-color: rgba(226, 199, 147, 0.5);
+            background: linear-gradient(135deg, #e6cd96, #c9a86a);
+            color: #151009;
+            font-weight: 600;
+            letter-spacing: 0.06em;
+            box-shadow: 0 6px 22px rgba(201, 168, 106, 0.16);
         }
-
         .btn-primary:hover {
-            background: #5a67d8;
+            color: #151009;
+            background: linear-gradient(135deg, #f0d9a6, #d3b276);
+            box-shadow: 0 8px 26px rgba(201, 168, 106, 0.24);
         }
+        .btn-primary .loading { width: 13px; height: 13px; border-width: 1.5px; border-color: rgba(21, 16, 9, 0.3); border-top-color: #151009; }
 
         .loading {
             display: inline-block;
-            width: 20px;
-            height: 20px;
-            border: 2px solid #f3f3f3;
-            border-top: 2px solid #667eea;
+            width: 16px; height: 16px;
+            border: 1.5px solid rgba(255, 255, 255, 0.12);
+            border-top-color: var(--gold);
             border-radius: 50%;
-            animation: spin 1s linear infinite;
+            animation: spin 0.8s linear infinite;
         }
 
-        @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
+        .main-scroll { flex: 1; overflow-y: auto; padding: 22px 28px 48px; }
+
+        /* ---------- metrics ---------- */
+        .metrics-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+        .metric-card {
+            position: relative;
+            padding: 16px 17px 14px;
+            border: 1px solid var(--line);
+            border-radius: 13px;
+            background: linear-gradient(155deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.012));
+            overflow: hidden;
+            transition: transform 0.22s, border-color 0.22s, box-shadow 0.22s;
+        }
+        .metric-card::after {
+            content: "";
+            position: absolute;
+            top: 0; left: 14px; right: 14px;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(201, 168, 106, 0.55), transparent);
+            opacity: 0.7;
+        }
+        .metric-card:hover { transform: translateY(-3px); border-color: var(--line-strong); box-shadow: 0 18px 42px rgba(0, 0, 0, 0.38); }
+        .metric-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        .metric-label { font-size: 10px; letter-spacing: 0.1em; color: var(--text-3); }
+        .metric-code { font-family: var(--mono); font-size: 8.5px; letter-spacing: 0.1em; color: var(--text-3); opacity: 0.7; }
+        .metric-value {
+            margin: 11px 0 5px;
+            font-size: 23px;
+            font-weight: 600;
+            letter-spacing: -0.015em;
+            color: #f4f0e6;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+        .metric-sub { font-size: 10.5px; color: var(--text-3); letter-spacing: 0.02em; }
+
+        /* ---------- chart ---------- */
+        .chart-card {
+            margin-bottom: 16px;
+            padding: 18px 20px 6px;
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.028), rgba(255, 255, 255, 0.008));
+        }
+        .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+        .card-eyebrow {
+            margin-bottom: 5px;
+            font-family: var(--mono);
+            font-size: 8.5px;
+            letter-spacing: 0.22em;
+            text-transform: uppercase;
+            color: var(--gold);
+            opacity: 0.75;
+        }
+        .card-title-text { font-size: 13.5px; font-weight: 600; letter-spacing: 0.06em; color: #e8e3d8; }
+        .card-note { padding-top: 10px; font-size: 10px; letter-spacing: 0.03em; color: var(--text-3); text-align: right; }
+        .chart-wrap { position: relative; }
+        #chart { width: 100%; height: 350px; margin-top: 2px; }
+        .chart-empty {
+            position: absolute;
+            inset: 0;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            gap: 8px;
+            padding: 20px;
+            text-align: center;
+            background: radial-gradient(560px 240px at 50% 46%, rgba(201, 168, 106, 0.055), transparent 72%), #0a0b0f;
+        }
+        .chart-empty-icon {
+            width: 38px; height: 38px;
+            display: grid; place-items: center;
+            margin-bottom: 2px;
+            border: 1px solid rgba(201, 168, 106, 0.26);
+            border-radius: 50%;
+            color: var(--gold-soft);
+            font-size: 14px;
+        }
+        .chart-empty-title { font-size: 12px; letter-spacing: 0.14em; color: #d8d2c5; }
+        .chart-empty-text { max-width: 330px; font-size: 10.5px; line-height: 1.8; color: var(--text-3); }
+
+        /* ---------- insight ---------- */
+        .insight-card {
+            display: flex; gap: 14px;
+            margin-bottom: 16px;
+            padding: 17px 19px;
+            border: 1px solid var(--line);
+            border-left: 2px solid rgba(201, 168, 106, 0.55);
+            border-radius: 12px;
+            background: linear-gradient(100deg, rgba(201, 168, 106, 0.045), rgba(255, 255, 255, 0.012) 40%);
+        }
+        .insight-badge {
+            width: 30px; height: 30px;
+            flex-shrink: 0;
+            display: grid; place-items: center;
+            border: 1px solid rgba(201, 168, 106, 0.3);
+            border-radius: 50%;
+            background: rgba(201, 168, 106, 0.06);
+            color: var(--gold-soft);
+            font-size: 12px;
+        }
+        .insight-main { flex: 1; min-width: 0; }
+        .insight-head { margin-bottom: 7px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.14em; color: #ddd6c6; }
+        .insight-text {
+            padding-right: 6px;
+            font-size: 12.5px;
+            line-height: 1.8;
+            color: var(--text-2);
+            white-space: pre-wrap;
         }
 
-        ::-webkit-scrollbar {
-            width: 6px;
-            height: 6px;
+        /* ---------- analysis ---------- */
+        .analysis-card {
+            margin-bottom: 16px;
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            background: rgba(255, 255, 255, 0.018);
+            overflow: hidden;
         }
+        .analysis-head { padding: 16px 19px; cursor: pointer; user-select: none; transition: background 0.18s; }
+        .analysis-head:hover { background: rgba(255, 255, 255, 0.015); }
+        .analysis-head.open { border-bottom: 1px solid var(--line); }
+        .analysis-toggle { display: flex; align-items: center; gap: 6px; padding-top: 10px; font-size: 10.5px; letter-spacing: 0.06em; color: var(--text-3); white-space: nowrap; }
+        .analysis-toggle i { font-style: normal; display: inline-block; font-size: 10px; transition: transform 0.22s; }
+        .analysis-toggle i.open { transform: rotate(180deg); }
+        .analysis-body { padding: 2px 20px 20px; }
+        .analysis-content {
+            padding: 14px 4px 0 0;
+            font-size: 12.5px;
+            line-height: 1.9;
+            color: var(--text-2);
+        }
+        .analysis-content strong { color: #e6e0d4; font-weight: 600; }
+        .analysis-actions {
+            display: flex; flex-wrap: wrap; gap: 8px;
+            margin-top: 18px;
+            padding-top: 16px;
+            border-top: 1px solid var(--line);
+        }
+        .analysis-placeholder { padding: 10px 0; font-size: 12px; color: var(--text-3); }
+        .analysis-error { padding: 10px 0; font-size: 12px; color: var(--coral); }
+        .analysis-loading { display: flex; align-items: center; gap: 10px; padding: 12px 0; font-size: 11px; color: var(--text-3); }
 
-        ::-webkit-scrollbar-track {
-            background: #f1f1f1;
+        .ana-h1 {
+            margin: 18px 0 9px;
+            padding-left: 10px;
+            border-left: 2px solid rgba(201, 168, 106, 0.5);
+            font-size: 13.5px;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            color: var(--gold-soft);
         }
+        .ana-h1:first-child { margin-top: 0; }
+        .ana-h2 { margin: 14px 0 6px; font-size: 12.5px; font-weight: 600; color: #e4ded1; }
+        .ana-h3 { margin: 11px 0 5px; font-size: 12px; font-weight: 600; color: var(--text-2); }
+        .ana-li { position: relative; margin: 5px 0; padding-left: 13px; color: var(--text-2); }
+        .ana-li::before { content: ""; position: absolute; left: 0; top: 0.72em; width: 4px; height: 1px; background: var(--gold); opacity: 0.7; }
+        .ana-num { padding-left: 0; }
+        .ana-num::before { display: none; }
+        .ana-quote {
+            margin: 10px 0;
+            padding: 9px 12px;
+            border-left: 2px solid rgba(201, 168, 106, 0.35);
+            border-radius: 0 6px 6px 0;
+            background: rgba(255, 255, 255, 0.03);
+            font-size: 12px;
+            color: var(--text-2);
+        }
+        .hl-money { color: var(--gold-soft); font-weight: 600; font-variant-numeric: tabular-nums; }
+        .hl-pct { color: var(--mint); font-weight: 600; font-variant-numeric: tabular-nums; }
 
-        ::-webkit-scrollbar-thumb {
-            background: #888;
-            border-radius: 3px;
+        .suggestions { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+        .suggestions-title { margin-bottom: 11px; font-size: 11px; font-weight: 600; letter-spacing: 0.14em; color: #ddd6c6; }
+        .suggestion {
+            margin-bottom: 9px;
+            padding: 13px 15px;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            background: var(--surface);
+            transition: border-color 0.18s, background 0.18s;
         }
+        .suggestion:hover { border-color: rgba(201, 168, 106, 0.22); background: rgba(201, 168, 106, 0.035); }
+        .suggestion-content { font-size: 12.5px; line-height: 1.65; color: var(--text); }
+        .suggestion-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
+        .suggestion-effect { font-size: 10.5px; color: var(--text-3); }
 
         .risk-badge {
-            display: inline-block;
-            padding: 2px 8px;
-            border-radius: 12px;
-            font-size: 11px;
-            font-weight: 500;
-            margin-left: 8px;
+            display: inline-flex; align-items: center;
+            height: 20px; padding: 0 8px;
+            border: 1px solid;
+            border-radius: 99px;
+            font-size: 9.5px;
+            letter-spacing: 0.05em;
         }
+        .risk-low { color: var(--mint); border-color: rgba(127, 200, 178, 0.28); background: rgba(127, 200, 178, 0.07); }
+        .risk-medium { color: #d9b979; border-color: rgba(217, 185, 121, 0.28); background: rgba(217, 185, 121, 0.07); }
+        .risk-high { color: var(--coral); border-color: rgba(224, 144, 127, 0.28); background: rgba(224, 144, 127, 0.07); }
 
-        .risk-high {
-            background: #ffebee;
-            color: #c62828;
+        /* ---------- chat ---------- */
+        .chat-area {
+            width: 388px;
+            flex-shrink: 0;
+            display: flex; flex-direction: column;
+            min-height: 0;
+            border-left: 1px solid var(--line);
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.018), rgba(255, 255, 255, 0) 32%);
         }
-
-        .risk-medium {
-            background: #fff3e0;
-            color: #ef6c00;
+        .chat-head { flex-shrink: 0; display: flex; align-items: center; gap: 11px; padding: 17px 20px; border-bottom: 1px solid var(--line); }
+        .chat-avatar {
+            width: 32px; height: 32px;
+            display: grid; place-items: center;
+            border-radius: 9px;
+            background: linear-gradient(145deg, #e3c88f, #b8965c);
+            color: #17120a;
+            font-family: var(--mono);
+            font-size: 10px;
+            font-weight: 600;
+            box-shadow: 0 4px 14px rgba(201, 168, 106, 0.18);
         }
-
-        .risk-low {
-            background: #e8f5e9;
-            color: #2e7d32;
+        .chat-title { font-size: 12.5px; font-weight: 600; letter-spacing: 0.07em; color: #e8e3d8; }
+        .chat-sub { display: flex; align-items: center; gap: 5px; margin-top: 3px; font-size: 10px; letter-spacing: 0.03em; color: var(--text-3); }
+        .online-dot { width: 4px; height: 4px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 6px rgba(127, 200, 178, 0.7); }
+        .chat-messages { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 18px 18px 8px; }
+        .message { display: flex; align-items: flex-start; gap: 8px; max-width: 100%; }
+        .msg-avatar {
+            width: 24px; height: 24px;
+            flex-shrink: 0;
+            display: grid; place-items: center;
+            border: 1px solid var(--line);
+            border-radius: 7px;
+            background: var(--surface);
+            color: var(--text-2);
+            font-size: 9px;
+            font-weight: 600;
         }
-
-        .slider-label {
-            display: flex;
-            justify-content: space-between;
-            margin-bottom: 4px;
+        .message.assistant .msg-avatar { color: var(--gold-soft); border-color: rgba(201, 168, 106, 0.25); background: rgba(201, 168, 106, 0.07); }
+        .message-content {
+            max-width: 84%;
+            padding: 10px 13px;
+            border: 1px solid var(--line);
+            border-radius: 3px 12px 12px 12px;
+            background: rgba(255, 255, 255, 0.035);
+            color: var(--text-2);
             font-size: 12px;
-            color: #666;
+            line-height: 1.72;
+            white-space: pre-wrap;
+            word-break: break-word;
         }
-
-        input[type="range"] {
-            width: 100%;
-            margin: 8px 0;
+        .message.user { flex-direction: row-reverse; }
+        .message.user .message-content {
+            border-color: rgba(201, 168, 106, 0.22);
+            border-radius: 12px 3px 12px 12px;
+            background: linear-gradient(135deg, rgba(201, 168, 106, 0.16), rgba(201, 168, 106, 0.06));
+            color: #f0ebdf;
         }
+        .message.user .msg-avatar { border-color: transparent; background: rgba(201, 168, 106, 0.65); color: #17120a; }
+        .typing { display: flex; align-items: center; gap: 4px; padding: 14px 14px; }
+        .typing i { width: 4px; height: 4px; border-radius: 50%; background: var(--text-3); animation: typing 1.2s infinite; }
+        .typing i:nth-child(2) { animation-delay: 0.15s; }
+        .typing i:nth-child(3) { animation-delay: 0.3s; }
 
-        select {
-            width: 100%;
-            padding: 8px;
-            border-radius: 8px;
-            border: 1px solid #ddd;
-            margin-top: 4px;
+        .chat-input { flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 14px 16px 18px; border-top: 1px solid var(--line); }
+        .input-wrap {
+            flex: 1;
+            display: flex; align-items: center;
+            height: 41px;
+            padding: 0 14px;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            background: var(--surface);
+            transition: border-color 0.18s, background 0.18s, box-shadow 0.18s;
         }
-
-        .decision-list {
-            max-height: 200px;
-            overflow-y: auto;
-        }
-
-        .decision-tag {
-            background: #f0f0f0;
-            padding: 4px 8px;
-            border-radius: 16px;
-            font-size: 11px;
-            margin: 4px;
-            display: inline-block;
-        }
-
-        .decision-tag .remove {
+        .input-wrap:focus-within { border-color: rgba(201, 168, 106, 0.4); background: rgba(255, 255, 255, 0.04); box-shadow: 0 0 0 3px rgba(201, 168, 106, 0.06); }
+        .chat-input input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 12px; }
+        .chat-input input::placeholder { color: var(--text-3); font-size: 11.5px; }
+        .send-btn {
+            width: 41px; height: 41px;
+            flex-shrink: 0;
+            display: grid; place-items: center;
+            border: 1px solid rgba(226, 199, 147, 0.45);
+            border-radius: 10px;
+            background: linear-gradient(145deg, #e3c88f, #c9a86a);
+            color: #17120a;
+            font-size: 15px;
+            font-weight: 700;
             cursor: pointer;
-            margin-left: 6px;
-            color: #999;
+            transition: filter 0.18s, box-shadow 0.18s, opacity 0.18s;
+        }
+        .send-btn:hover { filter: brightness(1.06); box-shadow: 0 6px 18px rgba(201, 168, 106, 0.22); }
+        .send-btn:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+        @keyframes typing { 0%, 60%, 100% { opacity: 0.25; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-2px); } }
+
+        /* ---------- responsive ---------- */
+        @media (max-width: 1500px) {
+            .sidebar { width: 332px; }
+            .chat-area { width: 366px; }
+            .main-scroll { padding: 20px 22px 44px; }
+            .toolbar { padding: 12px 22px; }
+        }
+        @media (max-width: 1320px) {
+            .sidebar { width: 312px; }
+            .chat-area { width: 342px; }
+            .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .metric-value { font-size: 21px; }
+            .header-stat:nth-child(2) { display: none; }
+        }
+        @media (max-width: 1120px) {
+            .header-stat { display: none; }
+            .brand-title { font-size: 15px; }
+            .btn { padding: 0 11px; }
+        }
+        @media (max-width: 960px) {
+            body { overflow: auto; }
+            .app-shell { height: auto; min-height: 100vh; }
+            .app-container { display: block; overflow: visible; }
+            .sidebar { width: 100%; overflow: visible; border-right: 0; border-bottom: 1px solid var(--line); padding-bottom: 26px; }
+            .main-content { overflow: visible; }
+            .main-scroll { overflow: visible; }
+            .chat-area { width: 100%; height: 72vh; min-height: 520px; border-left: 0; border-top: 1px solid var(--line); }
+            .app-header { height: 64px; padding: 0 18px; }
+            .brand-eyebrow { letter-spacing: 0.18em; }
+            .toolbar { padding: 12px 16px; }
+            .main-scroll { padding: 16px 16px 32px; }
+            #chart { height: 300px; }
+        }
+        @media (max-width: 560px) {
+            .metrics-grid { grid-template-columns: 1fr; }
+            .brand-eyebrow { display: none; }
+            .panel-hint { display: none; }
+            .card-note { display: none; }
+            .status-pill { display: none; }
+            .analysis-body { padding: 2px 14px 16px; }
+            .analysis-head { padding: 14px; }
+            .portfolio-presets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .portfolio-preview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .modal-mask { padding: 14px; }
+            .source-modal { padding: 18px; max-height: 90vh; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
         }
     </style>
 </head>
 <body>
-<div id="app">
-    <div class="app-container">
-        <!-- 左侧面板 -->
-        <div class="sidebar">
-            <!-- 用户画像 -->
-            <div class="card">
-                <div class="card-title">
-                    👤 用户画像
-                    <button class="btn" style="margin-left: auto; padding: 4px 10px;" @click="editUserProfile">编辑
+<div id="app" v-cloak>
+    <div class="app-shell">
+        <header class="app-header">
+            <div class="brand">
+                <div class="brand-mark" aria-hidden="true">
+                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none">
+                        <path d="M12 2.6 21.4 12 12 21.4 2.6 12 12 2.6Z" stroke="#c9a86a" stroke-width="1.1"/>
+                        <path d="M12 7.4v9.2M7.4 12h9.2" stroke="#e3c88f" stroke-width="1.1" stroke-linecap="round" opacity=".85"/>
+                    </svg>
+                </div>
+                <div>
+                    <div class="brand-eyebrow">Personal Economic Simulator</div>
+                    <div class="brand-title">人生决策沙盘</div>
+                </div>
+            </div>
+            <div class="header-meta">
+                <div class="header-stat"><span>Simulations</span><b>2,000</b></div>
+                <div class="header-stat"><span>Decisions</span><b>[[ decisions.length ]]</b></div>
+                <div class="header-stat"><span>Start Age</span><b>[[ userProfile.current_age ]]</b></div>
+                <span class="status-pill" :class="{ 'is-busy': simulating, 'is-done': !simulating && hasResults }">
+                    <i></i>[[ simulating ? '计算中' : (hasResults ? '结果就绪' : '待运行') ]]
+                </span>
+            </div>
+        </header>
+
+        <div class="app-container">
+            <!-- 左侧控制栏 -->
+            <aside class="sidebar">
+                <section class="panel">
+                    <div class="panel-head">
+                        <span class="panel-index">01</span>
+                        <h2 class="panel-title">一键设置</h2>
+                        <span class="panel-hint">[[ dataStatus.period || '2025' ]] 官方数据</span>
+                    </div>
+                    <button class="baseline-action" @click="applyChinaBaseline" :disabled="baselineLoading">
+                        <span class="baseline-title">[[ baselineLoading ? '正在读取官方数据…' : '使用中国官方人均基准' ]]</span>
+                        <span class="baseline-meta">收入 [[ formatStatWan(dataStatus.stats.urban_income) ]] · 支出 [[ formatStatWan(dataStatus.stats.urban_consumption) ]] · 人均存款 [[ formatStatWan(dataStatus.stats.deposits_per_capita) ]]</span>
+                        <span class="baseline-hint">年龄保留当前值 · 套用后可继续手动修改</span>
                     </button>
-                </div>
-                <div style="font-size: 13px;">
-                    <div><strong>年龄:</strong> [[ userProfile.current_age ]]岁</div>
-                    <div><strong>年收入:</strong> [[ userProfile.annual_income ]]万</div>
-                    <div><strong>年支出:</strong> [[ userProfile.annual_expense ]]万</div>
-                    <div><strong>净资产:</strong> [[ userProfile.net_worth ]]万</div>
-                    <div><strong>行业:</strong> [[ getIndustryName(userProfile.industry) ]]</div>
-                </div>
-            </div>
+                    <div class="baseline-foot">
+                        <span>按 [[ dataStatus.period || '2025' ]] 年官方人均数据设置画像与风险锚点</span>
+                        <button class="baseline-source-link" @click="openDataSources">数据依据</button>
+                    </div>
+                </section>
 
-            <!-- 风险参数 -->
-            <div class="card">
-                <div class="card-title">⚠️ 风险参数（现实因素）</div>
-                <div style="font-size: 13px;">
-                    <div style="margin-bottom: 12px;">
-                        <div class="slider-label">
-                            <span>📉 基础失业率</span>
-                            <span>[[ (riskParams.base_unemployment_rate * 100).toFixed(1) ]]%</span>
+                <section class="panel">
+                    <div class="panel-head">
+                        <span class="panel-index">02</span>
+                        <h2 class="panel-title">用户画像</h2>
+                        <button class="panel-action" @click="editUserProfile">编辑</button>
+                    </div>
+                    <div class="profile-grid">
+                        <div class="profile-cell">
+                            <span class="cell-key">当前年龄</span>
+                            <span class="cell-val">[[ userProfile.current_age ]]<small>岁</small></span>
                         </div>
-                        <input type="range" v-model.number="riskParams.base_unemployment_rate" min="0.01" max="0.1"
-                               step="0.005">
-                    </div>
-                    <div style="margin-bottom: 12px;">
-                        <div class="slider-label">
-                            <span>📊 降薪概率</span>
-                            <span>[[ (riskParams.income_decline_probability * 100).toFixed(1) ]]%</span>
+                        <div class="profile-cell">
+                            <span class="cell-key">净资产</span>
+                            <span class="cell-val">[[ userProfile.net_worth ]]<small>万</small></span>
                         </div>
-                        <input type="range" v-model.number="riskParams.income_decline_probability" min="0" max="0.15"
-                               step="0.005">
-                    </div>
-                    <div style="margin-bottom: 12px;">
-                        <div class="slider-label">
-                            <span>🌊 黑天鹅概率</span>
-                            <span>[[ (riskParams.black_swan_probability * 100).toFixed(1) ]]%/年</span>
+                        <div class="profile-cell">
+                            <span class="cell-key">年收入</span>
+                            <span class="cell-val">[[ userProfile.annual_income ]]<small>万</small></span>
                         </div>
-                        <input type="range" v-model.number="riskParams.black_swan_probability" min="0" max="0.02"
-                               step="0.001">
+                        <div class="profile-cell">
+                            <span class="cell-key">年支出</span>
+                            <span class="cell-val">[[ userProfile.annual_expense ]]<small>万</small></span>
+                        </div>
+                        <div class="profile-cell wide">
+                            <span class="cell-key">所属行业</span>
+                            <span class="cell-val sm">[[ getIndustryName(userProfile.industry) ]]</span>
+                        </div>
                     </div>
-                    <div>
-                        <div class="slider-label">🏭 行业选择</div>
-                        <select v-model="userProfile.industry">
-                            <option value="technology">互联网/科技 (高风险高回报)</option>
-                            <option value="finance">金融 (中风险)</option>
-                            <option value="manufacturing">制造业 (中风险)</option>
-                            <option value="education">教育 (较低风险)</option>
-                            <option value="healthcare">医疗健康 (低风险)</option>
-                            <option value="real_estate">房地产 (高风险)</option>
-                        </select>
-                    </div>
-                </div>
-            </div>
+                </section>
 
-            <!-- 已添加的决策 -->
-            <div class="card">
-                <div class="card-title">📋 已添加决策 [[ decisions.length ]]个</div>
-                <div class="decision-list">
-                    <div v-for="(dec, idx) in decisions" :key="dec.id" class="decision-tag">
-                        [[ dec.name ]] @ [[ dec.age ]]岁
-                        <span class="remove" @click="removeDecision(idx)">✕</span>
+                <section class="panel">
+                    <div class="panel-head">
+                        <span class="panel-index">03</span>
+                        <h2 class="panel-title">风险参数</h2>
+                        <span class="panel-hint">现实约束</span>
                     </div>
-                    <div v-if="decisions.length === 0" style="color: #999; font-size: 12px; text-align: center;">
-                        点击左侧决策因素添加
-                    </div>
-                </div>
-            </div>
 
-            <!-- 决策因素树 -->
-            <div class="factor-tree">
-                <div class="card">
-                    <div class="card-title">🧩 决策因素库</div>
-                    <div v-for="(category, catKey) in categories" :key="catKey" class="factor-category">
+                    <div class="slider-block">
+                        <div class="slider-head">
+                            <span class="slider-label">基础失业率</span>
+                            <span class="slider-value">[[ (riskParams.base_unemployment_rate * 100).toFixed(1) ]]%</span>
+                        </div>
+                        <input type="range" v-model.number="riskParams.base_unemployment_rate" min="0.01" max="0.1" step="0.005"
+                               :style="rangeFill(riskParams.base_unemployment_rate, 0.01, 0.1)">
+                    </div>
+
+                    <div class="slider-block">
+                        <div class="slider-head">
+                            <span class="slider-label">降薪概率</span>
+                            <span class="slider-value">[[ (riskParams.income_decline_probability * 100).toFixed(1) ]]%</span>
+                        </div>
+                        <input type="range" v-model.number="riskParams.income_decline_probability" min="0" max="0.15" step="0.005"
+                               :style="rangeFill(riskParams.income_decline_probability, 0, 0.15)">
+                    </div>
+
+                    <div class="slider-block">
+                        <div class="slider-head">
+                            <span class="slider-label">黑天鹅概率</span>
+                            <span class="slider-value">[[ (riskParams.black_swan_probability * 100).toFixed(1) ]]% / 年</span>
+                        </div>
+                        <input type="range" v-model.number="riskParams.black_swan_probability" min="0" max="0.02" step="0.001"
+                               :style="rangeFill(riskParams.black_swan_probability, 0, 0.02)">
+                    </div>
+
+                    <div class="field">
+                        <label>行业选择</label>
+                        <div class="select-wrap">
+                            <select v-model="userProfile.industry">
+                                <option value="national">全国平均（不区分行业）</option>
+                                <option value="technology">互联网 / 科技（高风险高回报）</option>
+                                <option value="finance">金融（中风险）</option>
+                                <option value="manufacturing">制造业（中风险）</option>
+                                <option value="education">教育（较低风险）</option>
+                                <option value="healthcare">医疗健康（低风险）</option>
+                                <option value="real_estate">房地产（高风险）</option>
+                            </select>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="panel">
+                    <div class="panel-head">
+                        <span class="panel-index">04</span>
+                        <h2 class="panel-title">中国化规则</h2>
+                        <label class="mini-switch" title="启用个税、五险一金、公积金与养老金">
+                            <input type="checkbox" v-model="chinaRules.enabled">
+                            <span></span>
+                        </label>
+                    </div>
+                    <div v-show="chinaRules.enabled" class="china-rules">
+                        <div class="field">
+                            <label>城市层级 <span class="field-note">影响社保基数</span></label>
+                            <div class="select-wrap">
+                                <select v-model="chinaRules.city_tier">
+                                    <option value="tier1">一线城市（平均工资 18 万）</option>
+                                    <option value="new_tier1">新一线城市（12 万）</option>
+                                    <option value="tier2">二线城市（9 万）</option>
+                                    <option value="tier3">三四线城市（7 万）</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="slider-block" style="margin-top: 14px;">
+                            <div class="slider-head">
+                                <span class="slider-label">公积金个人比例</span>
+                                <span class="slider-value">[[ (chinaRules.housing_fund_rate * 100).toFixed(0) ]]%</span>
+                            </div>
+                            <input type="range" v-model.number="chinaRules.housing_fund_rate" min="0.05" max="0.12" step="0.01"
+                                   :style="rangeFill(chinaRules.housing_fund_rate, 0.05, 0.12)">
+                        </div>
+
+                        <div class="field">
+                            <label>专项附加扣除 <span class="field-note">每年</span></label>
+                            <div class="select-wrap">
+                                <select v-model.number="chinaRules.special_deduction">
+                                    <option :value="0">暂不申报</option>
+                                    <option :value="12000">子女教育 / 房贷利息（1.2 万）</option>
+                                    <option :value="24000">两项及以上（2.4 万）</option>
+                                    <option :value="36000">赡养老人等（3.6 万）</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="slider-block" style="margin-top: 14px;">
+                            <div class="slider-head">
+                                <span class="slider-label">退休年龄</span>
+                                <span class="slider-value">[[ chinaRules.retirement_age ]] 岁</span>
+                            </div>
+                            <input type="range" v-model.number="chinaRules.retirement_age" min="55" max="65" step="1"
+                                   :style="rangeFill(chinaRules.retirement_age, 55, 65)">
+                        </div>
+
+                        <div class="rule-note">按大陆个税、五险一金、公积金与养老金估算；社保基数按城市平均工资估算，养老金替代率 40%，退休后支出 75%。</div>
+
+                        <div v-if="chinaSummary" class="china-summary">
+                            <div class="china-summary-row">
+                                <span>上次模拟首年税后到手</span>
+                                <b>[[ chinaSummary.net_income.toFixed(1) ]] 万/年</b>
+                            </div>
+                            <div class="china-summary-row">
+                                <span>五险一金 + 个税</span>
+                                <b>[[ (chinaSummary.employee_social + chinaSummary.employee_housing + chinaSummary.iit).toFixed(1) ]] 万/年</b>
+                            </div>
+                            <div class="china-summary-row">
+                                <span>公积金入账（含单位）</span>
+                                <b>[[ (chinaSummary.employee_housing + chinaSummary.employer_housing).toFixed(1) ]] 万/年</b>
+                            </div>
+                        </div>
+                        <div v-else class="rule-note">运行模拟后显示税后收入测算。</div>
+                    </div>
+                    <div v-show="!chinaRules.enabled" class="rule-note">已关闭，按你填写的收入直接模拟，不再扣个税/五险一金。</div>
+                </section>
+
+                <section class="panel">
+                    <div class="panel-head">
+                        <span class="panel-index">05</span>
+                        <h2 class="panel-title">已添加决策</h2>
+                        <span class="panel-hint">[[ decisions.length ]] 项</span>
+                    </div>
+                    <div class="decision-list">
+                        <div v-for="(dec, idx) in decisions" :key="dec.id" class="decision-item">
+                            <span class="decision-index">[[ idx < 9 ? '0' + (idx + 1) : (idx + 1) ]]</span>
+                            <div class="decision-main">
+                                <span class="decision-name">[[ dec.name ]]</span>
+                                <span class="decision-meta">[[ dec.age ]] 岁</span>
+                            </div>
+                            <button class="icon-btn" @click="removeDecision(idx)" title="移除该决策">✕</button>
+                        </div>
+                        <div v-if="decisions.length === 0" class="empty-state">
+                            尚未添加决策<br>从下方决策因素库开始规划
+                        </div>
+                    </div>
+                </section>
+
+                <section class="panel">
+                    <div class="panel-head">
+                        <span class="panel-index">06</span>
+                        <h2 class="panel-title">决策因素库</h2>
+                        <span class="panel-hint">点击添加</span>
+                    </div>
+                    <div class="factor-category" v-for="(category, catKey) in categories" :key="catKey">
                         <div class="category-header" @click="toggleCategory(catKey)">
-                            <span>[[ category.name ]]</span>
-                            <span>[[ expandedCategories[catKey] ? '▼' : '▶' ]]</span>
+                            <span class="category-name">[[ category.name ]]</span>
+                            <span class="category-count">[[ category.factors.length ]]</span>
+                            <span class="chevron" :class="{ open: expandedCategories[catKey] }">⌄</span>
                         </div>
-                        <div v-show="expandedCategories[catKey]">
+                        <div class="factor-items" v-show="expandedCategories[catKey]">
                             <div v-for="factor in category.factors" :key="factor.id"
                                  :class="['factor-item', { enabled: isFactorAdded(factor.id) }]"
                                  @click="addDecision(factor)">
-                                <span>[[ factor.icon ]]</span>
-                                <span>[[ factor.name ]]</span>
-                                <div :class="['factor-switch', { active: isFactorAdded(factor.id) }]" @click.stop></div>
+                                <span class="factor-icon">[[ factor.icon ]]</span>
+                                <span class="factor-name">[[ factor.name ]]</span>
+                                <span :class="['factor-switch', { active: isFactorAdded(factor.id) }]" @click.stop></span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </aside>
+
+            <!-- 主内容区 -->
+            <main class="main-content">
+                <div class="toolbar">
+                    <div class="toolbar-spacer"></div>
+                    <div class="toolbar-group">
+                        <button class="btn" @click="openPortfolio">全球配置</button>
+                        <button class="btn" @click="exportConfig">导出配置</button>
+                        <button class="btn" @click="importConfig">导入配置</button>
+                        <button class="btn" @click="clearAll">清空</button>
+                        <button class="btn btn-primary" @click="runSimulation" :disabled="simulating">
+                            <span v-if="simulating" class="loading"></span>
+                            <span>[[ simulating ? '模拟中' : '运行模拟' ]]</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="main-scroll">
+                    <!-- 指标 -->
+                    <div class="metrics-grid">
+                        <div class="metric-card">
+                            <div class="metric-head">
+                                <span class="metric-label">60 岁净资产</span>
+                                <span class="metric-code">P50</span>
+                            </div>
+                            <div class="metric-value">[[ hasResults ? formatMoney(simulationResults.final_net_worth || 0) : '—' ]]</div>
+                            <div class="metric-sub">中位数预测 · 2,000 次模拟</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-head">
+                                <span class="metric-label">财务自由年龄</span>
+                                <span class="metric-code">FIRE</span>
+                            </div>
+                            <div class="metric-value">[[ hasResults ? formatFiAge() : '—' ]]</div>
+                            <div class="metric-sub">保守情景 [[ hasResults ? formatFiAge(simulationResults.fi_age_p10) : '—' ]]</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-head">
+                                <span class="metric-label">失业风险</span>
+                                <span class="metric-code">RISK</span>
+                            </div>
+                            <div class="metric-value">[[ hasResults ? formatPct(simulationResults.unemployment_probability) + '%' : '—' ]]</div>
+                            <div class="metric-sub">平均失业 [[ hasResults ? (simulationResults.avg_unemployment_months || 0).toFixed(1) + ' 个月' : '—' ]]</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-head">
+                                <span class="metric-label">黑天鹅概率</span>
+                                <span class="metric-code">TAIL</span>
+                            </div>
+                            <div class="metric-value">[[ hasResults ? formatPct(simulationResults.black_swan_probability) + '%' : '—' ]]</div>
+                            <div class="metric-sub">一生至少经历一次</div>
+                        </div>
+                    </div>
+
+                    <div class="portfolio-strip" v-if="displayPortfolioSummary">
+                        <div class="portfolio-strip-title">
+                            <span>GLOBAL ALLOCATION</span>
+                            <b>[[ portfolioPresetName ]] · 组合画像</b>
+                        </div>
+                        <div class="portfolio-stat">
+                            <span>预期年化</span>
+                            <b>[[ formatDecimal(displayPortfolioSummary.expected_return_pct, 1) ]]%</b>
+                        </div>
+                        <div class="portfolio-stat">
+                            <span>组合波动</span>
+                            <b>[[ formatDecimal(displayPortfolioSummary.volatility_pct, 1) ]]%</b>
+                        </div>
+                        <div class="portfolio-stat">
+                            <span>全球敞口</span>
+                            <b>[[ formatDecimal(displayPortfolioSummary.global_exposure_pct, 0) ]]%</b>
+                        </div>
+                        <div class="portfolio-stat">
+                            <span>分散化</span>
+                            <b>[[ formatDecimal(displayPortfolioSummary.diversification_ratio, 2) ]]×</b>
+                        </div>
+                        <button class="portfolio-edit" @click="openPortfolio">调整配置</button>
+                    </div>
+
+                    <!-- 图表 -->
+                    <div class="chart-card">
+                        <div class="card-head">
+                            <div>
+                                <div class="card-eyebrow">Net Worth Projection</div>
+                                <div class="card-title-text">净资产趋势预测</div>
+                            </div>
+                            <div class="card-note">分位数区间 · 含失业与黑天鹅冲击 · 单位：万元</div>
+                        </div>
+                        <div class="chart-wrap">
+                            <div id="chart"></div>
+                            <div v-if="!hasResults" class="chart-empty">
+                                <div class="chart-empty-icon">◈</div>
+                                <div class="chart-empty-title">等待模拟</div>
+                                <div class="chart-empty-text">直接运行模拟，生成 2,000 条资产路径的分位数轨迹</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- AI 洞察 -->
+                    <div class="insight-card">
+                        <div class="insight-badge">✦</div>
+                        <div class="insight-main">
+                            <div class="insight-head">AI 财务洞察</div>
+                            <div class="insight-text">[[ aiInsights || '运行模拟后，AI 将结合失业风险、收入波动与黑天鹅事件，解读你的资产轨迹并给出可执行的优化方向。' ]]</div>
+                        </div>
+                    </div>
+
+                    <!-- 详细分析 -->
+                    <div class="analysis-card">
+                        <div class="card-head analysis-head" :class="{ open: showDetailedAnalysis }" @click="toggleDetailedAnalysis">
+                            <div>
+                                <div class="card-eyebrow">Detailed Report</div>
+                                <div class="card-title-text">详细分析报告</div>
+                            </div>
+                            <div class="analysis-toggle">
+                                [[ showDetailedAnalysis ? '收起' : '展开' ]]
+                                <i :class="{ open: showDetailedAnalysis }">⌄</i>
+                            </div>
+                        </div>
+                        <div v-show="showDetailedAnalysis" class="analysis-body">
+                            <div v-html="detailedAnalysisHtml" class="analysis-content"></div>
+                            <div v-if="analyzing" class="analysis-loading">
+                                <span class="loading"></span>
+                                <span>AI 正在推演你的财务路径…</span>
+                            </div>
+
+                            <div class="analysis-actions">
+                                <button class="btn btn-primary" @click="generateDetailedAnalysis" :disabled="analyzing">生成详细分析</button>
+                                <button class="btn" @click="getOptimizationSuggestions" :disabled="analyzing">获取优化建议</button>
+                                <button class="btn" @click="exportAnalysis">导出分析报告</button>
+                            </div>
+
+                            <div v-if="optimizationSuggestions.length > 0" class="suggestions">
+                                <div class="suggestions-title">个性化优化建议</div>
+                                <div v-for="(sug, idx) in optimizationSuggestions" :key="idx" class="suggestion">
+                                    <div class="suggestion-content">[[ sug.content ]]</div>
+                                    <div class="suggestion-foot">
+                                        <span class="suggestion-effect">预期效果 · [[ sug.effect ]]</span>
+                                        <span :class="['risk-badge', getDifficultyClass(sug.difficulty)]">[[ sug.difficulty ]]</span>
+                                    </div>
+                                </div>
+                                <button class="btn" @click="applySuggestions" style="margin-top: 10px;">一键应用建议</button>
                             </div>
                         </div>
                     </div>
                 </div>
-            </div>
-        </div>
+            </main>
 
-        <!-- 主内容区 -->
-        <div class="main-content">
-            <div class="toolbar">
-                <button class="btn" @click="loadTemplate('graduate_school')">🎓 读研深造</button>
-                <button class="btn" @click="loadTemplate('buy_house')">🏠 买房一族</button>
-                <button class="btn" @click="loadTemplate('fire_movement')">🔥 FIRE运动</button>
-                <button class="btn" @click="exportConfig">📤 导出配置</button>
-                <button class="btn" @click="importConfig">📥 导入配置</button>
-                <button class="btn" @click="clearAll">🗑️ 清空</button>
-                <button class="btn btn-primary" @click="runSimulation">🚀 运行模拟</button>
-                <span v-if="simulating" class="loading" style="margin-left: auto;"></span>
-            </div>
-
-            <!-- 指标卡片 -->
-            <div class="metrics-grid">
-                <div class="metric-card">
-                    <div class="metric-label">60岁净资产</div>
-                    <div class="metric-value">[[ formatMoney(simulationResults.final_net_worth || 0) ]]</div>
-                    <div class="metric-sub">中位数预测</div>
-                </div>
-                <div class="metric-card">
-                    <div class="metric-label">财务自由年龄</div>
-                    <div class="metric-value">[[ simulationResults.fi_age || '--' ]]岁</div>
-                    <div class="metric-sub">保守: [[ simulationResults.fi_age_p10 || '--' ]]岁</div>
-                </div>
-                <div class="metric-card">
-                    <div class="metric-label">失业风险</div>
-                    <div class="metric-value">[[ (simulationResults.unemployment_probability || 0) * 100 ]]%</div>
-                    <div class="metric-sub">平均失业 [[ simulationResults.avg_unemployment_months || 0 ]]月</div>
-                </div>
-                <div class="metric-card">
-                    <div class="metric-label">黑天鹅概率</div>
-                    <div class="metric-value">[[ (simulationResults.black_swan_probability || 0) * 100 ]]%</div>
-                    <div class="metric-sub">一生中至少经历一次</div>
-                </div>
-            </div>
-
-            <!-- 图表 -->
-            <div id="chart" class="chart-container"></div>
-
-            <!-- AI洞察 -->
-            <div class="card" style="margin: 0 16px 16px 16px;">
-                <div class="card-title">💡 AI财务洞察</div>
-                <div style="font-size: 13px; line-height: 1.6; white-space: pre-wrap; max-height: 180px; overflow-y: auto;">
-                    [[ aiInsights || '点击"运行模拟"，AI将为你分析失业风险、黑天鹅事件影响并提供优化建议...' ]]
-                </div>
-            </div>
-
-            <!-- 详细分析面板 -->
-            <!-- 修改详细分析面板部分 -->
-            <div class="card" style="margin: 0 16px 16px 16px;">
-                <div class="card-title" style="cursor: pointer;" @click="toggleDetailedAnalysis">
-                    📋 详细分析报告
-                    <span style="font-size: 12px; color: #666;">(点击{{ showDetailedAnalysis ? '收起' : '展开' }})</span>
-                    <span style="margin-left: auto;">[[ showDetailedAnalysis ? '▼' : '▶' ]]</span>
-                </div>
-                <div v-show="showDetailedAnalysis"
-                     style="font-size: 13px; line-height: 1.8; max-height: 500px; overflow-y: auto;">
-                    <div v-html="detailedAnalysisHtml" style="white-space: pre-wrap;"></div>
-                    <div v-if="analyzing" class="loading" style="margin: 10px auto;"></div>
-
-                    <div style="margin-top: 20px; display: flex; gap: 10px; flex-wrap: wrap;">
-                        <button class="btn btn-primary" @click="generateDetailedAnalysis" :disabled="analyzing">📊
-                            生成详细分析
-                        </button>
-                        <button class="btn" @click="getOptimizationSuggestions" :disabled="analyzing">💡 获取优化建议
-                        </button>
-                        <button class="btn" @click="exportAnalysis">📄 导出分析报告</button>
-                    </div>
-
-                    <div v-if="optimizationSuggestions.length > 0"
-                         style="margin-top: 20px; background: #f8f9fa; padding: 15px; border-radius: 12px;">
-                        <div style="font-weight: 600; margin-bottom: 12px;">🎯 个性化优化建议</div>
-                        <div v-for="(sug, idx) in optimizationSuggestions" :key="idx"
-                             style="margin-bottom: 15px; padding: 10px; background: white; border-radius: 8px;">
-                            <div style="font-weight: 500;">[[ sug.content ]]</div>
-                            <div style="font-size: 12px; color: #666; margin-top: 5px;">预期效果: [[ sug.effect ]]</div>
-                            <div style="font-size: 12px; margin-top: 3px;">
-                                <span :class="['risk-badge', getDifficultyClass(sug.difficulty)]">[[ sug.difficulty ]]</span>
-                            </div>
-                        </div>
-                        <button class="btn" @click="applySuggestions" style="margin-top: 10px;">✅ 一键应用建议</button>
+            <!-- AI 对话区 -->
+            <aside class="chat-area">
+                <div class="chat-head">
+                    <div class="chat-avatar">AI</div>
+                    <div>
+                        <div class="chat-title">AI 财务顾问</div>
+                        <div class="chat-sub"><span class="online-dot"></span>在线 · 可解析自然语言规划</div>
                     </div>
                 </div>
-            </div>
+
+                <div class="chat-messages" ref="chatMessages">
+                    <div v-for="msg in messages" :key="msg.id" :class="['message', msg.role]">
+                        <div class="msg-avatar">[[ msg.role === 'user' ? '我' : 'AI' ]]</div>
+                        <div class="message-content">[[ msg.content ]]</div>
+                    </div>
+                    <div v-if="chatLoading" class="message assistant">
+                        <div class="msg-avatar">AI</div>
+                        <div class="message-content typing"><i></i><i></i><i></i></div>
+                    </div>
+                </div>
+
+                <div class="chat-input">
+                    <div class="input-wrap">
+                        <input type="text" v-model="chatInput"
+                               placeholder="描述你的人生规划，例如：28 岁，年收入 32 万，30 岁买房…"
+                               @keyup.enter="sendMessage">
+                    </div>
+                    <button class="send-btn" @click="sendMessage" :disabled="chatLoading || !chatInput.trim()" title="发送">↑</button>
+                </div>
+            </aside>
         </div>
+    </div>
 
-        <!-- AI对话区 -->
-        <div class="chat-area">
-            <div class="card" style="margin: 0; border-radius: 0;">
-                <div class="card-title">🤖 AI财务顾问</div>
+    <!-- 数据依据 -->
+    <div v-if="showDataSources" class="modal-mask" @click.self="showDataSources = false">
+        <div class="source-modal" role="dialog" aria-modal="true" aria-label="数据依据与口径">
+            <div class="source-modal-head">
+                <div>
+                    <div class="card-eyebrow">Data Basis · [[ dataStatus.period || '2025' ]] 年度</div>
+                    <div class="source-modal-title">数据依据与口径</div>
+                </div>
+                <button class="modal-close" @click="showDataSources = false" aria-label="关闭">✕</button>
+            </div>
+            <p class="source-intro">[[ dataStatus.note || '基于国家统计局 2025 年居民收入、消费支出、城镇单位工资与失业率校准；可支配收入为税后口径。' ]]</p>
+            <div class="data-live">
+                <div class="data-live-head">
+                    <span class="data-live-title">官方数据快照</span>
+                    <span class="data-live-period">[[ dataStatus.period || '2025' ]] 年度</span>
+                </div>
+                <div class="data-live-meta">
+                    <span>最近成功：[[ formatDataTime(dataStatus.last_success) ]]</span>
+                    <span v-if="dataStatus.running">正在拉取官方数据…</span>
+                </div>
+                <div class="data-live-grid">
+                    <div class="data-live-cell">
+                        <span>城镇居民人均可支配收入</span>
+                        <b>[[ formatStatWan(dataStatus.stats.urban_income) ]]</b>
+                    </div>
+                    <div class="data-live-cell">
+                        <span>信息传输业年均工资</span>
+                        <b>[[ formatStatWan(dataStatus.stats.wage_info_tech) ]]</b>
+                    </div>
+                    <div class="data-live-cell">
+                        <span>16–24 岁失业率</span>
+                        <b>[[ formatStatPct(dataStatus.stats.youth_unemployment) ]]</b>
+                    </div>
+                    <div class="data-live-cell">
+                        <span>住户人均存款</span>
+                        <b>[[ formatStatWan(dataStatus.stats.deposits_per_capita) ]]</b>
+                    </div>
+                </div>
+                <div class="data-live-actions">
+                    <button class="btn" @click="refreshData" :disabled="dataRefreshing || dataStatus.running">
+                        <span v-if="dataRefreshing || dataStatus.running" class="loading"></span>
+                        [[ dataRefreshing || dataStatus.running ? '正在拉取…' : '检查官方更新' ]]
+                    </button>
+                    <span v-if="dataStatus.last_error" class="data-live-error">部分来源失败，已保留上次快照</span>
+                </div>
+            </div>
+            <div class="source-list">
+                <div v-for="(source, idx) in dataStatus.sources" :key="source.key || idx" class="source-item">
+                    <div class="source-top">
+                        <span class="source-index">[[ idx < 9 ? '0' + (idx + 1) : (idx + 1) ]]</span>
+                        <span class="source-label">[[ source.label ]]</span>
+                    </div>
+                    <div class="source-note">[[ source.note ]]</div>
+                    <a class="source-link" :href="source.url" target="_blank" rel="noopener">[[ source.publisher ]] ↗</a>
+                </div>
+            </div>
+            <div class="method">
+                <div class="method-title">校准方法</div>
+                <ul>
+                    <li>一键设置采用城镇居民人均可支配收入、人均消费支出、住户人均存款和官方城镇调查失业率锚点；年龄保留当前值。</li>
+                    <li>可支配收入为税后口径，一键设置默认关闭个税/五险一金，避免重复扣减；手动改为税前收入后可重新开启。</li>
+                    <li>基础失业率采用 2025 年全国城镇调查失业率 5.2%，但模型仍会按年龄/行业系数调整，不等同于官方分年龄失业率；收入下降概率、黑天鹅概率仍为模型假设。</li>
+                    <li>净资产用住户人均存款近似，不含房产、负债与家庭合并资产。</li>
+                    <li>抓取失败时保留上一次成功快照；年龄、行业和风险参数在套用后仍可手动修改。</li>
+                </ul>
+            </div>
+            <p class="source-disclaimer">数据截至 [[ dataStatus.period || '2025' ]] 年度；抓取失败时保留上一次成功快照。结果为模型推演，不构成个人财务建议。</p>
+        </div>
+    </div>
+
+    <!-- 全球资产配置 -->
+    <div v-if="showPortfolio" class="modal-mask" @click.self="showPortfolio = false">
+        <div class="source-modal portfolio-modal" role="dialog" aria-modal="true" aria-label="全球资产配置">
+            <div class="source-modal-head">
+                <div>
+                    <div class="card-eyebrow">Global Allocation · [[ portfolioOptions.base_currency || 'CNY' ]]</div>
+                    <div class="source-modal-title">全球资产配置</div>
+                </div>
+                <button class="modal-close" @click="showPortfolio = false" aria-label="关闭">✕</button>
+            </div>
+            <p class="source-intro">用中国权益、全球权益、中国债券、黄金和现金构建组合。全球权益与黄金按美元资产折算为人民币，组合收益已包含汇率影响。</p>
+
+            <div class="portfolio-presets">
+                <button v-for="preset in orderedPortfolioPresets" :key="preset.key"
+                        class="portfolio-preset" :class="{ active: portfolio.preset === preset.key }"
+                        @click="applyPortfolioPreset(preset.key)">
+                    <b>[[ preset.name ]]</b>
+                    <span>[[ preset.description ]]</span>
+                </button>
             </div>
 
-            <div class="chat-messages" ref="chatMessages">
-                <div v-for="msg in messages" :key="msg.id" :class="['message', msg.role]">
-                    <div class="message-content">[[ msg.content ]]</div>
-                </div>
-                <div v-if="chatLoading" class="message assistant">
-                    <div class="loading"></div>
+            <div class="allocation-list" v-if="portfolioOptions.assets.length">
+                <div v-for="asset in portfolioOptions.assets" :key="asset.key" class="allocation-row">
+                    <span class="asset-dot" :style="{ background: asset.color }"></span>
+                    <div class="asset-main">
+                        <span class="asset-label">[[ asset.label ]]</span>
+                        <span class="asset-sub">[[ asset.currency ]] · 长期假设 [[ formatDecimal(asset.expected_return * 100, 1) ]]%</span>
+                    </div>
+                    <span class="asset-weight">[[ formatDecimal(portfolio.weights[asset.key], 0) ]]%</span>
+                    <input type="range" min="0" max="100" step="1"
+                           v-model.number="portfolio.weights[asset.key]"
+                           :style="rangeFill(portfolio.weights[asset.key], 0, 100)"
+                           @input="onPortfolioWeightChange">
                 </div>
             </div>
+            <div v-else class="analysis-placeholder">资产配置加载中…</div>
 
-            <div class="chat-input">
-                <input type="text" v-model="chatInput"
-                       placeholder="描述你的人生规划，如：我28岁，年收入32万，想30岁买房，35岁要孩子..."
-                       @keyup.enter="sendMessage">
-                <button @click="sendMessage">发送</button>
+            <div class="alloc-total">
+                <span>总权重 <b :class="{ warn: portfolioTotal !== 100 }">[[ formatDecimal(portfolioTotal, 0) ]]%</b></span>
+                <button class="normalize-btn" @click="normalizePortfolio">归一化到 100%</button>
+            </div>
+
+            <div class="portfolio-preview" v-if="portfolioPreview">
+                <div class="portfolio-preview-cell"><span>预期年化</span><b>[[ formatDecimal(portfolioPreview.expected_return_pct, 1) ]]%</b></div>
+                <div class="portfolio-preview-cell"><span>组合波动</span><b>[[ formatDecimal(portfolioPreview.volatility_pct, 1) ]]%</b></div>
+                <div class="portfolio-preview-cell"><span>全球敞口</span><b>[[ formatDecimal(portfolioPreview.global_exposure_pct, 0) ]]%</b></div>
+                <div class="portfolio-preview-cell"><span>分散化</span><b>[[ formatDecimal(portfolioPreview.diversification_ratio, 2) ]]×</b></div>
+            </div>
+
+            <div class="fx-box">
+                <div class="fx-head">币种与汇率假设</div>
+                <div class="fx-line">计价货币 CNY · USD/CNY [[ portfolio.fx.usd_cny ]] · 年化人民币贬值 [[ formatDecimal(portfolio.fx.expected_drift * 100, 1) ]]% · 汇率波动 [[ formatDecimal(portfolio.fx.volatility * 100, 1) ]]%</div>
+                <div class="fx-note">全球权益与黄金按美元资产 + 汇率折算；汇率假设当前为模型默认值。</div>
+            </div>
+
+            <p class="source-disclaimer">预期收益与波动是长期模型假设，不是市场预测，也不构成投资建议。配置比例会归一化后参与模拟。</p>
+
+            <div class="modal-actions">
+                <button class="btn" @click="showPortfolio = false">取消</button>
+                <button class="btn btn-primary" @click="applyPortfolio" :disabled="portfolioAnalyzing">
+                    <span v-if="portfolioAnalyzing" class="loading"></span>
+                    应用并模拟
+                </button>
             </div>
         </div>
     </div>
@@ -634,25 +1590,134 @@
             riskParams: {
                 base_unemployment_rate: 0.035,
                 income_decline_probability: 0.05,
-                black_swan_probability: 0.008
+                black_swan_probability: 0.008,
+                industry_risk: {
+                    technology: 1.2,
+                    finance: 0.8,
+                    manufacturing: 1.0,
+                    education: 0.9,
+                    healthcare: 0.7,
+                    real_estate: 1.1,
+                    national: 1.0
+                }
             },
             simulationResults: {},
             aiInsights: '',
             simulating: false,
             chart: null,
             messages: [
-                { id: 1, role: 'assistant', content: '你好！我是你的财务模拟助手。\n\n我考虑了：\n• 失业风险（随年龄和行业变化）\n• 收入下降（中年危机、行业衰退）\n• 黑天鹅事件（金融危机、行业颠覆）\n• 找工作难度（失业持续时间）\n\n你可以用自然语言描述人生规划，我会帮你分析真实世界的不确定性。' }
+                { id: 1, role: 'assistant', content: '你好！我是你的财务模拟助手。\n\n我考虑了：\n• 失业风险（随年龄和行业变化）\n• 收入下降（中年危机、行业衰退）\n• 黑天鹅事件（金融危机、行业颠覆）\n• 找工作难度（失业持续时间）\n\n你可以用自然语言描述人生规划，我会帮你分析真实世界的不确定性；也可以点击左侧「一键设置」套用当前中国官方人均基准。' }
             ],
             chatInput: '',
             chatLoading: false,
             showDetailedAnalysis: true,
             detailedAnalysisHtml: '',
             analyzing: false,
-            optimizationSuggestions: []
+            optimizationSuggestions: [],
+            showDataSources: false,
+            baselineLoading: false,
+            chinaRules: {
+                enabled: true,
+                city_tier: 'tier1',
+                housing_fund_rate: 0.12,
+                special_deduction: 0,
+                retirement_age: 60,
+                pension_replacement_rate: 0.4,
+                retirement_expense_ratio: 0.75
+            },
+            dataStatus: {
+                running: false,
+                period: '',
+                last_success: '',
+                last_error: '',
+                stats: {},
+                sources: []
+            },
+            dataRefreshing: false,
+            dataPollTimer: null,
+            portfolio: {
+                preset: 'balanced',
+                weights: {
+                    cn_equity: 30,
+                    global_equity: 20,
+                    bonds: 35,
+                    gold: 10,
+                    cash: 5
+                },
+                fx: {
+                    usd_cny: 7.10,
+                    expected_drift: 0.015,
+                    volatility: 0.05,
+                    equity_fx_corr: -0.10
+                }
+            },
+            portfolioOptions: {
+                base_currency: 'CNY',
+                assets: [],
+                presets: {},
+                fx: {}
+            },
+            portfolioPreview: null,
+            portfolioAnalyzing: false,
+            portfolioTimer: null,
+            portfolioRequestSeq: 0,
+            showPortfolio: false
+        },
+        computed: {
+            hasResults() {
+                return !!(this.simulationResults && this.simulationResults.ages && this.simulationResults.ages.length);
+            },
+            chinaSummary() {
+                if (!this.chinaRules.enabled) return null;
+                const summary = this.simulationResults && this.simulationResults.china_summary;
+                return summary && summary.enabled ? summary : null;
+            },
+            portfolioTotal() {
+                return Object.values(this.portfolio.weights).reduce((sum, value) => sum + (Number(value) || 0), 0);
+            },
+            displayPortfolioSummary() {
+                if (this.simulationResults && this.simulationResults.portfolio_summary) {
+                    return this.simulationResults.portfolio_summary;
+                }
+                return this.portfolioPreview;
+            },
+            portfolioPresetName() {
+                const preset = this.portfolioOptions.presets[this.portfolio.preset];
+                return preset ? preset.name : '自定义';
+            },
+            orderedPortfolioPresets() {
+                const order = ['conservative', 'balanced', 'growth', 'global'];
+                const presets = this.portfolioOptions.presets || {};
+                const keys = Object.keys(presets);
+                const ordered = order.filter(key => keys.includes(key))
+                    .concat(keys.filter(key => !order.includes(key)));
+                return ordered.map(key => Object.assign({ key: key }, presets[key]));
+            }
         },
         mounted() {
             this.loadCategories();
-            this.initChart();
+            this.loadDataStatus();
+            this.loadPortfolioOptions();
+            this.$nextTick(() => {
+                this.initChart();
+            });
+            this.handleResize = () => {
+                if (this.chart) this.chart.resize();
+            };
+            this.handleKeydown = (event) => {
+                if (event.key === 'Escape') {
+                    this.showDataSources = false;
+                    this.showPortfolio = false;
+                }
+            };
+            window.addEventListener('resize', this.handleResize);
+            window.addEventListener('keydown', this.handleKeydown);
+        },
+        beforeDestroy() {
+            window.removeEventListener('resize', this.handleResize);
+            window.removeEventListener('keydown', this.handleKeydown);
+            if (this.dataPollTimer) clearTimeout(this.dataPollTimer);
+            if (this.portfolioTimer) clearTimeout(this.portfolioTimer);
         },
         methods: {
             async loadCategories() {
@@ -667,18 +1732,246 @@
                     console.error('加载分类失败:', error);
                 }
             },
-            initChart() {
-                this.chart = echarts.init(document.getElementById('chart'));
-                this.chart.setOption({
-                    title: { text: '净资产趋势预测（含风险模拟）', left: 'center' },
-                    tooltip: { trigger: 'axis' },
-                    legend: { data: ['10%分位(保守)', '25%分位', '50%分位(中位数)', '75%分位', '90%分位(乐观)'], bottom: 0 },
-                    xAxis: { name: '年龄', type: 'category' },
-                    yAxis: { name: '净资产（万）', type: 'value' },
-                    series: []
+            async applyChinaBaseline() {
+                if (this.baselineLoading) return;
+                this.baselineLoading = true;
+                try {
+                    const response = await fetch('/api/china-baseline');
+                    const data = await response.json();
+                    if (!data || !data.profile) throw new Error('官方基准数据不可用');
+                    this.userProfile = Object.assign({}, this.userProfile, data.profile);
+                    this.riskParams = Object.assign({}, this.riskParams, data.risk || {});
+                    this.chinaRules = Object.assign({}, this.chinaRules, data.china_rules || {});
+                    this.simulationResults = {};
+                    this.aiInsights = '';
+                    this.detailedAnalysisHtml = '';
+                    this.optimizationSuggestions = [];
+                    const profile = data.profile;
+                    this.addMessage('assistant', '已套用中国官方人均基准（' + data.period + '）：年收入 ' + profile.annual_income + ' 万、年支出 ' + profile.annual_expense + ' 万、人均存款 ' + profile.net_worth + ' 万。可支配收入为税后口径，已关闭个税/五险一金；净资产用住户人均存款近似，不含房产与负债；基础失业率为全国 5.2%，模型仍按年龄/行业调整；年龄保留 ' + this.userProfile.current_age + ' 岁。可继续手动修改。');
+                } catch (error) {
+                    console.error('套用官方基准失败:', error);
+                    this.addMessage('assistant', '官方基准读取失败，请稍后重试或检查数据状态。');
+                } finally {
+                    this.baselineLoading = false;
+                }
+            },
+            async loadDataStatus() {
+                try {
+                    const response = await fetch('/api/data/status');
+                    const status = await response.json();
+                    this.dataStatus = status;
+                    if (status.running) {
+                        this.dataRefreshing = true;
+                        this.scheduleDataPoll();
+                    } else if (this.dataRefreshing) {
+                        this.dataRefreshing = false;
+                    }
+                } catch (error) {
+                    console.error('读取数据状态失败:', error);
+                    if (this.dataRefreshing) this.dataRefreshing = false;
+                }
+            },
+            scheduleDataPoll() {
+                if (this.dataPollTimer) clearTimeout(this.dataPollTimer);
+                this.dataPollTimer = setTimeout(() => this.loadDataStatus(), 1500);
+            },
+            async refreshData() {
+                if (this.dataRefreshing) return;
+                this.dataRefreshing = true;
+                try {
+                    const response = await fetch('/api/data/refresh', { method: 'POST' });
+                    const data = await response.json();
+                    if (data.status) this.dataStatus = data.status;
+                    this.scheduleDataPoll();
+                } catch (error) {
+                    console.error('触发数据刷新失败:', error);
+                    this.dataRefreshing = false;
+                }
+            },
+            openDataSources() {
+                this.showDataSources = true;
+                this.loadDataStatus();
+            },
+            formatDataTime(value) {
+                if (!value) return '尚未更新';
+                const date = new Date(value);
+                if (isNaN(date.getTime())) return value;
+                return date.toLocaleString('zh-CN', {
+                    hour12: false,
+                    month: '2-digit',
+                    day: '2-digit',
+                    hour: '2-digit',
+                    minute: '2-digit'
                 });
             },
-            toggleCategory(catKey) {
+            formatStatWan(value) {
+                if (value === undefined || value === null) return '—';
+                return (Number(value) / 10000).toFixed(1) + ' 万';
+            },
+            formatStatPct(value) {
+                if (value === undefined || value === null) return '—';
+                return (Number(value) * 100).toFixed(1) + '%';
+            },
+            formatDecimal(value, digits) {
+                if (value === undefined || value === null || isNaN(Number(value))) return '—';
+                return Number(value).toFixed(digits === undefined ? 1 : digits);
+            },
+            async loadPortfolioOptions() {
+                try {
+                    const response = await fetch('/api/portfolio/options');
+                    const options = await response.json();
+                    this.portfolioOptions = options;
+                    if (!this.portfolioPreview) {
+                        const weights = {};
+                        const defaults = options.default_weights || {};
+                        Object.keys(defaults).forEach(key => {
+                            weights[key] = Math.round(defaults[key] * 1000) / 10;
+                        });
+                        this.portfolio.weights = weights;
+                        this.portfolio.fx = Object.assign({}, this.portfolio.fx, options.fx || {});
+                        this.portfolio.preset = options.default_preset || 'balanced';
+                        this.analyzePortfolio();
+                    }
+                } catch (error) {
+                    console.error('加载全球资产配置失败:', error);
+                }
+            },
+            openPortfolio() {
+                this.showPortfolio = true;
+                if (!this.portfolioOptions.assets.length) {
+                    this.loadPortfolioOptions();
+                } else {
+                    this.analyzePortfolio();
+                }
+            },
+            applyPortfolioPreset(key) {
+                const preset = this.portfolioOptions.presets[key];
+                if (!preset) return;
+                const weights = {};
+                this.portfolioOptions.assets.forEach(asset => {
+                    weights[asset.key] = Math.round((preset.weights[asset.key] || 0) * 1000) / 10;
+                });
+                this.portfolio.weights = weights;
+                this.portfolio.preset = key;
+                this.analyzePortfolio();
+            },
+            onPortfolioWeightChange() {
+                this.portfolio.preset = 'custom';
+                if (this.portfolioTimer) clearTimeout(this.portfolioTimer);
+                this.portfolioTimer = setTimeout(() => this.analyzePortfolio(), 250);
+            },
+            normalizePortfolio(analyze = true) {
+                const keys = this.portfolioOptions.assets.length
+                    ? this.portfolioOptions.assets.map(asset => asset.key)
+                    : Object.keys(this.portfolio.weights);
+                const total = keys.reduce((sum, key) => sum + (Number(this.portfolio.weights[key]) || 0), 0);
+                const needsAdjust = total <= 0 || Math.abs(total - 100) > 0.01;
+                if (total <= 0) {
+                    const defaults = this.portfolioOptions.default_weights || {};
+                    keys.forEach(key => {
+                        this.$set(this.portfolio.weights, key, Math.round((defaults[key] || 1 / keys.length) * 1000) / 10);
+                    });
+                } else {
+                    let allocated = 0;
+                    keys.forEach((key, index) => {
+                        let value;
+                        if (index === keys.length - 1) {
+                            value = Math.round((100 - allocated) * 10) / 10;
+                        } else {
+                            value = Math.round(((Number(this.portfolio.weights[key]) || 0) / total * 100) * 10) / 10;
+                            allocated += value;
+                        }
+                        this.$set(this.portfolio.weights, key, Math.max(0, value));
+                    });
+                }
+                if (needsAdjust) this.portfolio.preset = 'custom';
+                if (analyze) this.analyzePortfolio();
+            },
+            async analyzePortfolio() {
+                const requestId = ++this.portfolioRequestSeq;
+                this.portfolioAnalyzing = true;
+                try {
+                    const response = await fetch('/api/portfolio/analyze', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            preset: this.portfolio.preset,
+                            weights: this.portfolio.weights,
+                            fx: this.portfolio.fx
+                        })
+                    });
+                    const data = await response.json();
+                    if (requestId === this.portfolioRequestSeq && data.success) {
+                        this.portfolioPreview = data.summary;
+                    }
+                } catch (error) {
+                    console.error('分析资产配置失败:', error);
+                } finally {
+                    if (requestId === this.portfolioRequestSeq) {
+                        this.portfolioAnalyzing = false;
+                    }
+                }
+            },
+            async applyPortfolio() {
+                this.normalizePortfolio(false);
+                await this.analyzePortfolio();
+                this.showPortfolio = false;
+                this.runSimulation();
+            },
+            initChart() {
+            const chartEl = document.getElementById('chart');
+            if (!chartEl) return;
+            this.chart = echarts.init(chartEl);
+            this.chart.setOption({
+                backgroundColor: 'transparent',
+                textStyle: { fontFamily: 'Segoe UI, PingFang SC, Microsoft YaHei, sans-serif' },
+                grid: { left: 16, right: 24, top: 30, bottom: 62, containLabel: true },
+                legend: {
+                    data: ['10% 分位', '25% 分位', '50% 分位', '75% 分位', '90% 分位'],
+                    bottom: 0,
+                    icon: 'roundRect',
+                    itemWidth: 16,
+                    itemHeight: 2,
+                    itemGap: 20,
+                    textStyle: { color: '#7f8490', fontSize: 10.5 },
+                    inactiveColor: '#3a3e47'
+                },
+                tooltip: {
+                    trigger: 'axis',
+                    backgroundColor: 'rgba(10,12,17,0.96)',
+                    borderColor: 'rgba(201,168,106,0.28)',
+                    borderWidth: 1,
+                    padding: [10, 14],
+                    textStyle: { color: '#e9e4d8', fontSize: 12 },
+                    extraCssText: 'border-radius:8px;box-shadow:0 14px 36px rgba(0,0,0,.55);',
+                    axisPointer: { lineStyle: { color: 'rgba(201,168,106,0.35)' } }
+                },
+                xAxis: {
+                    type: 'category',
+                    boundaryGap: false,
+                    axisLine: { lineStyle: { color: 'rgba(255,255,255,0.10)' } },
+                    axisTick: { show: false },
+                    axisLabel: { color: '#6b707b', fontSize: 10, margin: 12 }
+                },
+                yAxis: {
+                    type: 'value',
+                    axisLine: { show: false },
+                    axisTick: { show: false },
+                    axisLabel: {
+                        color: '#6b707b',
+                        fontSize: 10,
+                        formatter: function (value) {
+                            if (value >= 10000) return (value / 10000).toFixed(1) + '亿';
+                            if (value >= 1000) return (value / 1000).toFixed(1) + '千万';
+                            return value + '万';
+                        }
+                    },
+                    splitLine: { lineStyle: { color: 'rgba(255,255,255,0.05)', type: 'dashed' } }
+                },
+                series: []
+            });
+        },
+        toggleCategory(catKey) {
                 this.expandedCategories[catKey] = !this.expandedCategories[catKey];
             },
             toggleDetailedAnalysis() {
@@ -744,6 +2037,15 @@
                 if (newExpense) this.userProfile.annual_expense = parseFloat(newExpense);
                 if (newNetWorth) this.userProfile.net_worth = parseFloat(newNetWorth);
             },
+            getCityTierName(code) {
+                const names = {
+                    'tier1': '一线城市',
+                    'new_tier1': '新一线城市',
+                    'tier2': '二线城市',
+                    'tier3': '三四线城市'
+                };
+                return names[code] || code;
+            },
             getIndustryName(code) {
                 const names = {
                     'technology': '互联网/科技',
@@ -751,7 +2053,8 @@
                     'manufacturing': '制造业',
                     'education': '教育',
                     'healthcare': '医疗健康',
-                    'real_estate': '房地产'
+                    'real_estate': '房地产',
+                    'national': '全国平均'
                 };
                 return names[code] || code;
             },
@@ -766,7 +2069,9 @@
                             user_profile: this.userProfile,
                             decisions: this.decisions,
                             macro_params: this.macroParams,
-                            risk_params: this.riskParams
+                            risk_params: this.riskParams,
+                            china_rules: this.chinaRules,
+                            portfolio: this.portfolio
                         })
                     });
 
@@ -788,58 +2093,78 @@
                 }
             },
             renderChart(results) {
-    if (!this.chart) return;
+            if (!this.chart) return;
+            const ages = results.ages || [];
+            const p10 = results.p10 || [];
+            const p25 = results.p25 || [];
+            const p50 = results.p50 || [];
+            const p75 = results.p75 || [];
+            const p90 = results.p90 || [];
 
-    const ages = results.ages || [];
-    const p10 = results.p10 || [];
-    const p25 = results.p25 || [];
-    const p50 = results.p50 || [];
-    const p75 = results.p75 || [];
-    const p90 = results.p90 || [];
-
-    this.chart.setOption({
-        xAxis: { name: '年龄', type: 'category', data: ages },
-        yAxis: {
-            name: '净资产',
-            type: 'value',
-            axisLabel: {
-                formatter: function(value) {
-                    if (value >= 10000) {
-                        return (value / 10000).toFixed(1) + '亿';
-                    } else if (value >= 1000) {
-                        return (value / 1000).toFixed(1) + '千万';
-                    } else {
-                        return value + '万';
+            this.chart.setOption({
+                xAxis: { data: ages },
+                tooltip: {
+                    formatter: function (params) {
+                        if (!params || !params.length) return '';
+                        let html = '<div style="font-size:10px;letter-spacing:.08em;color:#8a8f9a;margin-bottom:8px;">' + params[0].axisValue + ' 岁</div>';
+                        params.forEach(function (p) {
+                            const v = Number(p.value);
+                            const display = isFinite(v)
+                                ? (v >= 10000 ? (v / 10000).toFixed(2) + ' 亿' : (v >= 1000 ? (v / 1000).toFixed(1) + ' 千万' : Math.round(v) + ' 万'))
+                                : '--';
+                            html += '<div style="display:flex;align-items:center;gap:8px;margin:4px 0;font-size:11.5px;">' + p.marker +
+                                '<span style="color:#9aa0ab;flex:1;">' + p.seriesName + '</span>' +
+                                '<b style="color:#e9e4d8;font-weight:600;">' + display + '</b></div>';
+                        });
+                        return html;
                     }
-                }
-            }
-        },
-        tooltip: {
-            formatter: function(params) {
-                let result = params[0].axisValue + '岁<br>';
-                params.forEach(p => {
-                    let value = p.value;
-                    let displayValue;
-                    if (value >= 10000) {
-                        displayValue = (value / 10000).toFixed(2) + '亿';
-                    } else {
-                        displayValue = value.toFixed(0) + '万';
+                },
+                series: [
+                    {
+                        name: '10% 分位', type: 'line', data: p10,
+                        smooth: 0.3, showSymbol: false,
+                        lineStyle: { color: '#d98d7b', width: 1, opacity: 0.8, type: 'dashed' },
+                        itemStyle: { color: '#d98d7b' },
+                        emphasis: { focus: 'series' }
+                    },
+                    {
+                        name: '25% 分位', type: 'line', data: p25,
+                        smooth: 0.3, showSymbol: false,
+                        lineStyle: { color: '#b08a6d', width: 1, opacity: 0.85 },
+                        itemStyle: { color: '#b08a6d' },
+                        emphasis: { focus: 'series' }
+                    },
+                    {
+                        name: '50% 分位', type: 'line', data: p50,
+                        smooth: 0.3, showSymbol: false, z: 5,
+                        lineStyle: { color: '#e3c88f', width: 2.2 },
+                        itemStyle: { color: '#e3c88f' },
+                        areaStyle: {
+                            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                { offset: 0, color: 'rgba(201,168,106,0.22)' },
+                                { offset: 1, color: 'rgba(201,168,106,0.01)' }
+                            ])
+                        },
+                        emphasis: { focus: 'series' }
+                    },
+                    {
+                        name: '75% 分位', type: 'line', data: p75,
+                        smooth: 0.3, showSymbol: false,
+                        lineStyle: { color: '#8aa4ce', width: 1, opacity: 0.9 },
+                        itemStyle: { color: '#8aa4ce' },
+                        emphasis: { focus: 'series' }
+                    },
+                    {
+                        name: '90% 分位', type: 'line', data: p90,
+                        smooth: 0.3, showSymbol: false,
+                        lineStyle: { color: '#7fc8b2', width: 1, opacity: 0.8, type: 'dashed' },
+                        itemStyle: { color: '#7fc8b2' },
+                        emphasis: { focus: 'series' }
                     }
-                    result += p.marker + p.seriesName + ': ' + displayValue + '<br>';
-                });
-                return result;
-            }
+                ]
+            });
         },
-        series: [
-            { name: '10%分位(保守)', type: 'line', data: p10, lineStyle: { color: '#ff9800', width: 1, type: 'dashed' }, areaStyle: { opacity: 0.05 } },
-            { name: '25%分位', type: 'line', data: p25, lineStyle: { color: '#ffc107', width: 1 }, areaStyle: { opacity: 0.05 } },
-            { name: '50%分位(中位数)', type: 'line', data: p50, lineStyle: { color: '#667eea', width: 2 } },
-            { name: '75%分位', type: 'line', data: p75, lineStyle: { color: '#4caf50', width: 1 } },
-            { name: '90%分位(乐观)', type: 'line', data: p90, lineStyle: { color: '#2e7d32', width: 1, type: 'dashed' }, areaStyle: { opacity: 0.05 } }
-        ]
-    });
-},
-            async sendMessage() {
+        async sendMessage() {
                 if (!this.chatInput.trim()) return;
 
                 const userInput = this.chatInput;
@@ -906,21 +2231,6 @@
                     if (container) container.scrollTop = container.scrollHeight;
                 }.bind(this));
             },
-            async loadTemplate(templateId) {
-                try {
-                    const response = await fetch('/api/template/' + templateId);
-                    const data = await response.json();
-                    if (data.success) {
-                        const template = data.template;
-                        this.userProfile = template.user_profile;
-                        this.decisions = template.decisions;
-                        this.addMessage('assistant', '已加载模板"' + template.name + '"：' + template.description + '\n\n该模板已包含失业风险分析，点击"运行模拟"查看结果。');
-                        this.runSimulation();
-                    }
-                } catch (error) {
-                    console.error('加载模板失败:', error);
-                }
-            },
             clearAll() {
                 if (confirm('确定清空所有决策吗？')) {
                     this.decisions = [];
@@ -932,7 +2242,9 @@
                     user_profile: this.userProfile,
                     decisions: this.decisions,
                     macro_params: this.macroParams,
-                    risk_params: this.riskParams
+                    risk_params: this.riskParams,
+                    china_rules: this.chinaRules,
+                    portfolio: this.portfolio
                 };
 
                 try {
@@ -977,7 +2289,18 @@
                         this.decisions = data.config.decisions;
                         this.macroParams = data.config.macro_params;
                         if (data.config.risk_params) {
-                            this.riskParams = data.config.risk_params;
+                            this.riskParams = Object.assign({}, this.riskParams, data.config.risk_params);
+                        }
+                        if (data.config.china_rules) {
+                            this.chinaRules = Object.assign({}, this.chinaRules, data.config.china_rules);
+                        }
+                        if (data.config.portfolio) {
+                            this.portfolio = {
+                                preset: data.config.portfolio.preset || 'custom',
+                                weights: Object.assign({}, this.portfolio.weights, data.config.portfolio.weights || {}),
+                                fx: Object.assign({}, this.portfolio.fx, data.config.portfolio.fx || {})
+                            };
+                            this.analyzePortfolio();
                         }
                         this.addMessage('assistant', '配置已导入！');
                         this.runSimulation();
@@ -986,24 +2309,40 @@
                 input.click();
             },
             formatMoney(value) {
-                if (!value) return '0';
-                // 后端返回的就是万元，直接显示
-                if (value >= 10000) {
-                    return (value / 10000).toFixed(1) + '亿';
-                } else if (value >= 1000) {
-                    return (value / 1000).toFixed(1) + '千万';
-                } else {
-                    return Math.round(value) + '万';
-                }
-            },
-            async generateDetailedAnalysis() {
+            if (!value) return '0';
+            // 后端返回的就是万元，直接显示
+            if (value >= 10000) {
+                return (value / 10000).toFixed(1) + '亿';
+            } else if (value >= 1000) {
+                return (value / 1000).toFixed(1) + '千万';
+            } else {
+                return Math.round(value) + '万';
+            }
+        },
+        formatPct(value, digits) {
+            const d = (digits === undefined) ? 1 : digits;
+            return ((Number(value) || 0) * 100).toFixed(d);
+        },
+        formatFiAge(value) {
+            const v = (value === undefined) ? this.simulationResults.fi_age : value;
+            if (v === '无法达到') return '无法达到';
+            if (!v) return '—';
+            return v + ' 岁';
+        },
+        rangeFill(value, min, max) {
+            const pct = Math.max(0, Math.min(100, ((Number(value) - min) / (max - min)) * 100));
+            return {
+                background: 'linear-gradient(to right, #c9a86a 0%, #e3c88f ' + pct + '%, rgba(255,255,255,0.09) ' + pct + '%, rgba(255,255,255,0.09) 100%)'
+            };
+        },
+        async generateDetailedAnalysis() {
                 if (!this.simulationResults || !this.simulationResults.final_net_worth) {
                     this.addMessage('assistant', '请先运行模拟，然后再生成详细分析。');
                     return;
                 }
 
                 this.analyzing = true;
-                this.detailedAnalysisHtml = '<div style="color: #666;">🤖 AI正在分析你的财务规划，请稍候...</div>';
+                this.detailedAnalysisHtml = '<div class="analysis-placeholder">AI 正在推演你的财务路径…</div>';
                 this.showDetailedAnalysis = true;
 
                 try {
@@ -1056,29 +2395,34 @@
 
                 } catch (error) {
                     console.error('分析失败:', error);
-                    this.detailedAnalysisHtml = '<div style="color: #c62828;">分析失败，请重试。</div>';
+                    this.detailedAnalysisHtml = '<div class="analysis-error">分析失败，请重试。</div>';
                     this.analyzing = false;
                 }
             },
             formatAnalysisText(text) {
-                let html = text.replace(/&/g, '&amp;')
-                               .replace(/</g, '&lt;')
-                               .replace(/>/g, '&gt;')
-                               .replace(/\n/g, '<br>');
+            if (!text) return '';
+            let html = text.replace(/&/g, '&amp;')
+                           .replace(/</g, '&lt;')
+                           .replace(/>/g, '&gt;');
 
-                html = html.replace(/^# (.*?)$/gm, '<h3 style="color: #667eea; margin: 15px 0 10px 0;">$1</h3>');
-                html = html.replace(/^## (.*?)$/gm, '<h4 style="color: #764ba2; margin: 12px 0 8px 0;">$1</h4>');
-                html = html.replace(/^### (.*?)$/gm, '<h5 style="color: #555; margin: 10px 0 6px 0;">$1</h5>');
-                html = html.replace(/^- (.*?)$/gm, '<li style="margin-left: 20px;">$1</li>');
-                html = html.replace(/^• (.*?)$/gm, '<li style="margin-left: 20px;">$1</li>');
-                html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
-                html = html.replace(/^> (.*?)$/gm, '<div style="background: #f5f5f5; padding: 10px; border-left: 3px solid #667eea; margin: 10px 0;">$1</div>');
-                html = html.replace(/(\d+\.?\d*万)/g, '<span style="color: #667eea; font-weight: bold;">$1</span>');
-                html = html.replace(/(\d+)%/g, '<span style="color: #ff9800; font-weight: bold;">$1%</span>');
+            html = html.replace(/^###\s+(.*?)$/gm, '<h5 class="ana-h3">$1</h5>')
+                       .replace(/^##\s+(.*?)$/gm, '<h4 class="ana-h2">$1</h4>')
+                       .replace(/^#\s+(.*?)$/gm, '<h3 class="ana-h1">$1</h3>')
+                       .replace(/^&gt;\s?(.*?)$/gm, '<div class="ana-quote">$1</div>')
+                       .replace(/^\s*(\d+)\.\s+(.*?)$/gm, '<div class="ana-li ana-num"><b>$1.</b> $2</div>')
+                       .replace(/^\s*[-•]\s+(.*?)$/gm, '<div class="ana-li">$1</div>');
 
-                return html;
-            },
-            async getOptimizationSuggestions() {
+            html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+            html = html.replace(/无法达到岁/g, '无法达到');
+            html = html.replace(/\n/g, '<br>');
+            html = html.replace(/(<\/(?:h3|h4|h5|div)>)(?:<br>)+/g, '$1');
+            html = html.replace(/(?:<br>)+(?=<(?:h3|h4|h5|div)\b)/g, '');
+            html = html.replace(/(?:<br>){3,}/g, '<br><br>');
+            html = html.replace(/(\d+\.?\d*)\s*万/g, '<span class="hl-money">$1万</span>');
+            html = html.replace(/(\d+\.?\d*)%/g, '<span class="hl-pct">$1%</span>');
+            return html;
+        },
+        async getOptimizationSuggestions() {
                 if (!this.simulationResults || !this.simulationResults.final_net_worth) {
                     this.addMessage('assistant', '请先运行模拟。');
                     return;
@@ -1153,14 +2497,26 @@
 
 二、模拟结果
 - 60岁净资产中位数: ${this.formatMoney(this.simulationResults.final_net_worth || 0)}
-- 财务自由年龄: ${this.simulationResults.fi_age || '无法达到'}岁
+- 财务自由年龄: ${this.formatFiAge()}
 - 失业概率: ${((this.simulationResults.unemployment_probability || 0) * 100).toFixed(1)}%
 - 平均失业时长: ${(this.simulationResults.avg_unemployment_months || 0).toFixed(1)}个月
 
-三、AI分析报告
+三、全球资产配置
+- 组合: ${this.portfolioPresetName}
+- 预期年化: ${this.displayPortfolioSummary ? this.displayPortfolioSummary.expected_return_pct : '--'}%
+- 组合波动: ${this.displayPortfolioSummary ? this.displayPortfolioSummary.volatility_pct : '--'}%
+- 全球敞口: ${this.displayPortfolioSummary ? this.displayPortfolioSummary.global_exposure_pct : '--'}%
+
+四、中国化规则
+- 状态: ${this.chinaRules.enabled ? '已启用' : '未启用'}
+- 城市层级: ${this.getCityTierName(this.chinaRules.city_tier)}
+- 公积金比例: ${(this.chinaRules.housing_fund_rate * 100).toFixed(0)}%
+- 退休年龄: ${this.chinaRules.retirement_age}岁
+
+五、AI分析报告
 ${this.detailedAnalysisHtml.replace(/<[^>]*>/g, '')}
 
-四、优化建议
+六、优化建议
 ${this.optimizationSuggestions.map(s => `- ${s.content}\n  预期效果: ${s.effect}\n  难度: ${s.difficulty}`).join('\n\n')}
                 `;
 
